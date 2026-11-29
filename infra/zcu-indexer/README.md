@@ -17,9 +17,11 @@ richlist need an index. That is what this box builds.
 | `verifier` | Isolated, bounded Solidity compiler; not publicly exposed |
 | `nginx`    | TLS termination on `api.mempool.zerochill.com`             |
 
-Everything is Docker Compose with `restart: unless-stopped`, and Docker itself
-is enabled as a systemd service — so the whole stack comes back on its own
-after a reboot.
+The normal public-read stack uses Docker Compose with `restart: unless-stopped`,
+and Docker itself is enabled as a systemd service. The optional `balance-history`
+profile is an exception: it uses `restart: "no"` and must be started explicitly
+after a host reboot or process exit. While running, it reconnects lost database
+sessions and reacquires its singleton lock before resuming from the saved checkpoint.
 
 ---
 

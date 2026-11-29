@@ -1,5 +1,13 @@
 # Roadmap
 
+## Approved balance-history audit fixes
+
+- [x] Recover lost database sessions with singleton-lock reacquisition and persisted checkpoint reads.
+- [x] Add bounded replay deadlines, phase timing and repeated-height stall reporting.
+- [x] Add rollback-supporting index and optional private archive bearer authentication.
+- [x] Default the chart to Recent and correct chain-specific balance acceptance checks.
+- [x] Run regression/browser verification and deliver a committed auditor handoff; do not activate or deploy replay.
+
 ## Full balance-history preparation
 
 - [x] Prepare an isolated archive-state replay worker with complete account-touch discovery, exact closing balances, contiguous checkpoints and reorg-safe recovery.

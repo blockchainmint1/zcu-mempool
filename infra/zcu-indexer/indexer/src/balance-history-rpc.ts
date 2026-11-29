@@ -1,16 +1,26 @@
 /** Separate archive endpoint only. No public-node fallback, queues, or unbounded responses. */
 const MAX_RESPONSE = 16 * 1024 * 1024;
 
-export function archiveClient(url: string) {
+export function archiveClient(url: string, token?: string) {
   const parsed = new URL(url);
   if (parsed.protocol !== "http:" && parsed.protocol !== "https:")
     throw new Error("Invalid archive URL");
   if (parsed.hostname === "node-zcu.honest.money")
     throw new Error("Replay must not use the live public node");
+  if (parsed.username || parsed.password) throw new Error("Archive URL credentials are forbidden");
+  if (token && (!/^[A-Za-z0-9._~+/-]+=*$/.test(token) || token.length > 4096))
+    throw new Error("Invalid archive bearer token");
+  // Bearer authentication augments private-network isolation; it never replaces it.
+  if (token && parsed.protocol !== "https:")
+    throw new Error("Authenticated archive endpoint requires HTTPS");
   async function request(body: unknown, signal: AbortSignal): Promise<unknown> {
     const response = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      redirect: "error", // Never follow a redirect to another node or leak its bearer credential.
       body: JSON.stringify(body),
       signal,
     });

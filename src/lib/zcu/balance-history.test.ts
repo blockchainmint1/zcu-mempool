@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { balancePoint, balanceSampleHeights } from "./balance-history";
+import { balancePoint, balanceSampleHeights, DEFAULT_BALANCE_WINDOW } from "./balance-history";
 
 describe("exact account balance samples", () => {
+  test("initial balance requests use recent blocks rather than unavailable full history", () => {
+    expect(DEFAULT_BALANCE_WINDOW).toBe("recent-blocks");
+  });
   test("128-block coverage is bounded to 32 samples including both endpoints", () => {
     const heights = balanceSampleHeights(1000, 128);
     expect(heights).toHaveLength(32);

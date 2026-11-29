@@ -120,6 +120,11 @@ test("atomic history saves, carry-forward buckets, zero accounts and canonical r
       await readFile(new URL("../../postgres/init/001-schema.sql", import.meta.url), "utf8"),
     );
     await db.exec(BALANCE_HISTORY_SCHEMA);
+    await db.exec(BALANCE_HISTORY_SCHEMA); // Index/schema creation remains idempotent.
+    const rollbackIndex = await db.query<{ indexdef: string }>(
+      "SELECT indexdef FROM pg_indexes WHERE tablename='balance_history_values' AND indexname='balance_history_values_block_idx'",
+    );
+    expect(rollbackIndex.rows[0]?.indexdef).toContain("(block_number)");
     await db.query(
       `INSERT INTO blocks(number,hash,parent_hash,timestamp,miner,difficulty,gas_used,gas_limit,size) VALUES (0,$1,$2,0,$3,1,0,1,1),(1,$2,$1,86400,$3,1,0,1,1)`,
       [GENESIS_HASH, hash1, a],

@@ -21,6 +21,7 @@ Reviewed node source: `blockchainmint1/zcu-geth` commit `a877cbb27062ff7f42f8336
 3. The **original complete genesis JSON** exported from the real ZCU node, not a hand-written address list. Re-initialize it in a disposable data directory with the audited ZCU geth binary and verify the mainnet genesis hash. This proves that the allocation list belongs to the starting state; checking a few balances alone cannot prove that no premine accounts were omitted.
 4. Clean archive sync from genesis, retaining all states. Verify old-block EIP-1898 balances and native `callTracer` with `reexec: 0`. The archive RPC must be reachable from the indexer container over a private, firewall-restricted connection. The hostname of the existing public node is explicitly refused by the worker; operators must also ensure a private alias is not pointing to that same node.
 5. A validated database backup, sufficient indexer disk space, and deployment of a pinned approved commit through the existing runbook. The history profile is excluded from the normal `deploy.sh` service list.
+6. Archive authentication is optional, never a substitute for isolation. Without a token, the RPC relies on private firewall-restricted connectivity. An authenticated archive proxy must use HTTPS and a private `BALANCE_ARCHIVE_RPC_TOKEN`; embedded URL credentials and redirects are refused. Verify proxy TLS and firewall rules on the real archive; do not expose tracing publicly.
 
 ## Prepared operator commands — ONLY after the prerequisites and audit
 
@@ -77,6 +78,30 @@ PY
 
 Take a validated backup immediately before enabling history, then start only the optional history worker:
 
+If your private archive proxy requires a bearer token, save it **before starting** with the following optional block in the same root console and stack directory. The proxy URL must already use HTTPS. Leave the token unset for network-only private RPC. This does not invent or create a credential: obtain the real token from the archive operator first.
+
+```bash
+read -r -s -p "Private HTTPS archive bearer token: " BALANCE_ARCHIVE_RPC_TOKEN
+printf '\n'
+export BALANCE_ARCHIVE_RPC_TOKEN
+python3 - <<'PY'
+import os
+import re
+from pathlib import Path
+token = os.environ['BALANCE_ARCHIVE_RPC_TOKEN']
+if not token or len(token) > 4096 or not re.fullmatch(r'[A-Za-z0-9._~+/\-]+=*', token):
+    raise SystemExit('A bounded standard bearer token is required')
+path = Path('.env')
+lines = [line for line in path.read_text().splitlines() if not line.startswith('BALANCE_ARCHIVE_RPC_TOKEN=')]
+# Standard bearer-token characters contain no dotenv quotes or interpolation characters.
+lines.append("BALANCE_ARCHIVE_RPC_TOKEN='" + token + "'")
+path.write_text('\n'.join(lines) + '\n')
+path.chmod(0o600)
+print('Private archive token saved; no services were started.')
+PY
+unset BALANCE_ARCHIVE_RPC_TOKEN
+```
+
 ```bash
 STACK_DIR=/opt/zcu-indexer bash ./backup.sh
 docker compose --profile balance-history up -d --build balance-history
@@ -98,10 +123,12 @@ docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB
 ## Integrity and resource limits
 
 - One worker owns a session advisory lock; one block at a time; 250 ms minimum pause between committed blocks and a 5-second pause after failure. No browser-triggered backfill and no server-function seeding.
+- Lost database sessions cancel pending archive reads, are destroyed, and reconnect after a five-second backoff. A fresh session must reacquire the singleton lock and reread the committed checkpoint before any replay, including after an uncertain COMMIT response. Connection and database query waits have five-second client bounds; ordinary SQL/lock timeouts keep the safe block retry behavior. Configuration/schema errors do not masquerade as successful reconnects. The profile retains `restart: "no"`: host reboot or process exit still requires an explicit operator start; internal session recovery does not change that policy.
 - Complete trace count and valid nested call frames are required. Tracer failures, missing archival balances, changed parents, wrong genesis, unsupported uncle rules or canonical changes pause replay without committing partial progress.
-- Maximum 4,096 touched/genesis accounts, 8,192 call frames, 16 MiB RPC responses, 32 balances per batch, a shared 30-second network deadline per block and 15-second per-transaction trace timeout. The private archive node must also have its own admission/resource restrictions: the tracer may internally run several transactions concurrently.
+- Maximum 4,096 touched/genesis accounts, 8,192 call frames, 16 MiB RPC responses and 32 balances per batch. `BALANCE_REPLAY_NETWORK_MS` defaults to 30,000 ms and accepts only 30,000–300,000 ms (a hard five-minute cap). It is ONE cumulative budget across block fetch, tracing, all balance batches and the canonical recheck, not fresh time per batch; the tracer retains its 15-second per-transaction limit. Keep the default until measured archive timings justify a reviewed change. Network expiry is classified as `NETWORK_DEADLINE_EXCEEDED`, not a generic database outage; logs show phase timings, elapsed/budget milliseconds and consecutive attempts, with `stalled=true` from the third pause at the same height. Successful commits reset the counter. These are sanitized logs, not an external paging integration. The private archive node must also have its own admission/resource restrictions: the tracer may internally run several transactions concurrently.
 - Worker container: 512 MiB memory, 256 MiB JS heap, one CPU and 64 process limit; no host ports, read-only filesystem and read-only genesis mount. Archive-node capacity is separate and remains unprovisioned.
-- Each block and its changed balances commit in one transaction. Composite canonical block/hash foreign keys protect fork identity and cascade removal on canonical rollback. All touched accounts are queried, but only new or changed balances are stored. Values are bulk-inserted rather than one query per address; four data statements have 2-second individual limits, lock waits have a 500 ms limit, and idle transactions terminate after 10 seconds. No remote calls occur while canonical locks are held. Real multi-connection rollback contention still needs an operator/test-database acceptance check. The current richlist balance refresh is not modified.
+- Each block and its changed balances commit in one transaction. Composite canonical block/hash foreign keys protect fork identity and cascade removal on canonical rollback. All touched accounts are queried, but only new or changed balances are stored. Values are bulk-inserted rather than one query per address; four data statements have 2-second individual limits, lock waits have a 500 ms limit, and idle transactions terminate after 10 seconds. No remote calls occur while canonical locks are held. Local independent-connection session-loss and lock-exclusivity tests are complete; representative-volume rollback/replay contention still needs acceptance testing. The current richlist balance refresh is not modified.
+- A block-leading values index supports cascade deletion without removing the address-leading primary key. The schema/index is idempotent and created only by the opt-in worker. Before first activation the table is empty; an already-large populated history deployment requires a separately reviewed index-build procedure rather than assuming blocking startup DDL is safe.
 - The separate genesis digest is checked on restart and written to every history checkpoint. Changing the export is refused while history exists. The operator must keep the verified original export alongside backups. The digest and listed-account comparisons are NOT proof that the allocation list is complete: independent initialization to the pinned genesis hash is a mandatory operator/auditor gate. Skipping that verification could falsely label an omitted premine account as zero. Genesis loading is bounded while streaming, before the whole file is allocated.
 - History reads use a repeatable-read snapshot, a 5-second SQL statement timeout and at most 500 requested samples (explorer asks for 256). Timestamp samples carry forward the latest exact balance; they are never averages or invented transaction deltas.
 - A missing value is zero **only within the verified, contiguous indexed history** for an account absent from genesis and never previously touched. Missing live-node samples still mean unavailable, never zero.
@@ -115,6 +142,17 @@ docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB
 4. A controlled test-chain reorg removes orphan history, restores carry-forward values and resumes only on the replacement canonical chain.
 5. Authenticated `/address/:addr/balance-history?window=all&limit=256` shows real coverage and no unbounded reads. The explorer returns indexed data for All/7D/30D, retains recent fallback during outage, and labels lag clearly.
 6. Verify private tracing remains unreachable from the internet and that replay load does not affect production reads; verify backup recovery includes both canonical and balance-history tables.
+7. Terminate disposable PostgreSQL sessions while idle, fetching and on either side of COMMIT. Verify prompt archive cancellation, singleton reacquisition, and replay from the persisted canonical checkpoint without duplicate effects. Independently test rollback/replay contention and representative-volume cascade performance.
+8. Delay each remote phase and multiple consecutive balance batches. Verify cumulative deadline exhaustion never advances the checkpoint, includes the correct phase/reason, and reports repeated-height stalls. Measure the real archive before changing the deployment budget.
+9. Use the audited ZCU binary and actual fork configuration to produce independent changed-account sets and exact closing balances for empty-block issuance, ordinary/reverted transaction fees, enabled base-fee burns, internal calls, CREATE/CREATE2 and SELFDESTRUCT (including self-beneficiary destruction). Pass that evidence to `assertExactReplayAcceptance` in `indexer/src/balance-history-acceptance.ts`; never derive the independent changed-account set from this worker's trace set. A universal `sum of deltas = reward + fees - burn` is WRONG because fees are payer-to-miner redistribution, not issuance; legacy destruction can also reduce supply. Even a corrected aggregate sum cannot detect omitted offsetting transfers. Genesis completeness remains independently verified by initialization to the pinned genesis hash.
+
+## Audit-fix verification boundaries
+
+See [the approved audit-fix report](BALANCE_HISTORY_AUDIT_FIXES.md) for the latest 87-test results, real PostgreSQL fault tests, Node 22 production-entrypoint smoke test and desktop/mobile evidence. The original preparation evidence below is retained as historical context, not the latest test count.
+
+The persistence gate checks monotonic elapsed time as well as cancellation, so a delayed timer cannot authorize an overdue block. Network timing ends before the separately bounded database save. After an ambiguous save error, logs say the persisted checkpoint will be reread; they do not assert whether COMMIT succeeded.
+
+The new exact-state acceptance helper and synthetic fixtures test coverage and exact comparisons, **not execution of ZCU monetary rules**. Audited-binary fixtures, complete archive replay, archive HTTPS/token provisioning, external notifications, real archive performance and production firewall checks remain prerequisites or future operational work. The chart now defaults to Recent; long ranges remain available with honest fallback/coverage labels. Compiler artifact caching is outside this targeted change.
 
 ## Preparation verification versus pending checks
 

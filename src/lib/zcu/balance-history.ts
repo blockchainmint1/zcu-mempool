@@ -7,6 +7,7 @@ export interface BalancePoint {
 }
 
 export type BalanceWindow = "recent-blocks" | "7d" | "30d" | "all";
+export const DEFAULT_BALANCE_WINDOW: BalanceWindow = "recent-blocks";
 
 export interface BalanceHistory {
   address: string;

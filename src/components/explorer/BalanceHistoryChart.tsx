@@ -12,10 +12,10 @@ import {
 import { Button } from "@/components/ui/button";
 import { zcu } from "@/lib/zcu/api";
 import { formatZcu } from "@/lib/zcu/format";
-import type { BalanceWindow } from "@/lib/zcu/balance-history";
+import { DEFAULT_BALANCE_WINDOW, type BalanceWindow } from "@/lib/zcu/balance-history";
 
 export function BalanceHistoryChart({ address }: { address: string }) {
-  const [window, setWindow] = useState<BalanceWindow>("all");
+  const [window, setWindow] = useState<BalanceWindow>(DEFAULT_BALANCE_WINDOW);
   const gradient = useId().replace(/:/g, "");
   const query = useQuery({
     queryKey: ["zcu", "balance-history", address, window],

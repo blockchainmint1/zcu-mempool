@@ -19,4 +19,5 @@ CREATE TABLE IF NOT EXISTS balance_history_values (
   PRIMARY KEY(address, block_number),
   FOREIGN KEY(block_number, block_hash) REFERENCES balance_history_blocks(number, hash) ON DELETE CASCADE
 );
+CREATE INDEX IF NOT EXISTS balance_history_values_block_idx ON balance_history_values(block_number);
 `;
