@@ -10,7 +10,7 @@ import {
   replayPauseReason,
   replayStalls,
 } from "./balance-replay-deadline.js";
-import { BALANCE_HISTORY_SCHEMA } from "./balance-history-schema.js";
+import { initializeReplaySchema, ReplaySetupError } from "./balance-replay-setup.js";
 import { archiveClient } from "./balance-history-rpc.js";
 import {
   assertExtension,
@@ -65,7 +65,7 @@ async function main(): Promise<void> {
       pool,
       shutdown.signal,
       async (client, sessionSignal) => {
-        await client.query(BALANCE_HISTORY_SCHEMA);
+        await initializeReplaySchema(client);
         console.log(
           "[balance-history] locked database session; verified archive/genesis; replay enabled",
         );
@@ -172,9 +172,11 @@ async function main(): Promise<void> {
     await pool.end();
   }
 }
-main().catch(() => {
+main().catch((error: unknown) => {
   console.error(
-    "[balance-history] startup failed; verify private archive and genesis prerequisites",
+    error instanceof ReplaySetupError
+      ? `[balance-history] reason=${error.reason}; setup stopped; operator review required before restart`
+      : "[balance-history] startup failed; verify private archive and genesis prerequisites",
   );
   process.exitCode = 1;
 });

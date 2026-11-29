@@ -1,5 +1,12 @@
 # Roadmap
 
+## Approved chain identity and replay setup follow-ups
+
+- [x] Correct decimal/hexadecimal network identity and add a regression.
+- [x] Isolate bounded schema setup from ordinary replay queries; test slow setup and terminating timeout against disposable PostgreSQL.
+- [x] Document independent audited-binary balance evidence generation, including finalization.
+- [x] Verify changes and deliver a committed auditor packet; leave live servers and replay activation untouched.
+
 ## Approved balance-history audit fixes
 
 - [x] Recover lost database sessions with singleton-lock reacquisition and persisted checkpoint reads.

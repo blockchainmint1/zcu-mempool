@@ -51,7 +51,7 @@ Building a connected service? Read the **[current Honest Money API reference](ht
 | :--- | :--- |
 | Network | Zero Chill Units Mainnet |
 | Native coin | **ZCU**, 18 decimals |
-| Chain ID | **90031273** · `0x55d4529` |
+| Chain ID | **90031273** · `0x55dc4a9` |
 | Consensus | Scrypt PoW + AuxPoW merged mining |
 | Client family | Geth v1.10.26 fork |
 | Gas-price unit | **gwei** |

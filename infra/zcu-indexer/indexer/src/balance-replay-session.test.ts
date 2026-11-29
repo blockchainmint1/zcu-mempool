@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import { EventEmitter } from "node:events";
 import type pg from "pg";
 import { isConnectionFailure, withReplaySessions } from "./balance-replay-session";
+import { ReplaySetupError } from "./balance-replay-setup";
 
 test("fatal database session errors are distinguished from recoverable SQL failures", () => {
   expect(isConnectionFailure(Object.assign(new Error("terminated"), { code: "57P01" }))).toBe(true);
@@ -114,4 +115,32 @@ test("unusable query sessions reconnect, but invalid schema does not get hidden"
     ),
   ).rejects.toThrow("invalid schema");
   expect(invalid.releases).toEqual([false]);
+});
+
+test("fatal setup timeout stops once and destroys the session even after a socket error", async () => {
+  for (const socketLost of [false, true]) {
+    const fake = fakeClient();
+    let connects = 0;
+    const reports: string[] = [];
+    await expect(
+      withReplaySessions(
+        {
+          connect: async () => {
+            connects++;
+            return fake.client;
+          },
+        },
+        new AbortController().signal,
+        async () => {
+          if (socketLost) fake.events.emit("error", new Error("Connection terminated"));
+          throw new ReplaySetupError(new Error("Query read timeout"));
+        },
+        (reason) => reports.push(reason),
+        1,
+      ),
+    ).rejects.toBeInstanceOf(ReplaySetupError);
+    expect(connects).toBe(1);
+    expect(reports).toEqual([]);
+    expect(fake.releases).toEqual([true]);
+  }
 });

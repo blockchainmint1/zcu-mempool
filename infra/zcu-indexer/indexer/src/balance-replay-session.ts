@@ -1,5 +1,6 @@
 import type pg from "pg";
 import { setTimeout as delay } from "node:timers/promises";
+import { ReplaySetupError } from "./balance-replay-setup.js";
 
 export const REPLAY_LOCK = 90031274;
 
@@ -46,6 +47,10 @@ export async function withReplaySessions(
       if (broken && !shutdown.aborted) report("DATABASE_SESSION_LOST");
     } catch (error) {
       if (shutdown.aborted) return;
+      if (error instanceof ReplaySetupError) {
+        broken = true; // Destroy even a healthy socket: setup may have an aborted transaction.
+        throw error; // Bounded setup failure is fatal, even if the socket also emitted an error.
+      }
       if (!client || broken || isConnectionFailure(error)) {
         broken = true;
         lost.abort();
