@@ -1,6 +1,11 @@
 import type pg from "pg";
 import { BALANCE_HISTORY_SCHEMA } from "./balance-history-schema.js";
 
+// pg supports this per-query option at runtime; pinned @types/pg omits it.
+interface TimedQuery extends pg.QueryConfig {
+  query_timeout: number;
+}
+
 export const REPLAY_SETUP_LIMITS = {
   statementMs: 60_000,
   lockMs: 5_000,
@@ -47,7 +52,8 @@ export async function initializeReplaySchema(
   const query = async (text: string) => {
     const remaining = Math.floor(expires - performance.now());
     if (remaining <= 0) throw new Error("Query read timeout");
-    await client.query({ text, query_timeout: remaining });
+    const config: TimedQuery = { text, query_timeout: remaining };
+    await client.query(config);
   };
   try {
     await query(`BEGIN;

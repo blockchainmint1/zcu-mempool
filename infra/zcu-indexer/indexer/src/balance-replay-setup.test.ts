@@ -15,6 +15,26 @@ test("schema setup lock budget is five seconds", () => {
 test("whole schema setup client wait is capped at 65 seconds", () => {
   expect(REPLAY_SETUP_LIMITS.clientMs).toBe(65_000);
 });
+test("every setup query retains the bounded driver timeout and commit follows completed DDL", async () => {
+  const queries: Array<{ text: string; query_timeout: number }> = [];
+  const client = {
+    query: async (config: { text: string; query_timeout: number }) => {
+      queries.push(config);
+    },
+  } as unknown as pg.PoolClient;
+  await initializeReplaySchema(client, "SELECT 1;");
+  expect(queries).toHaveLength(3);
+  expect(queries[0]?.text).toContain("BEGIN;");
+  expect(queries[1]?.text).toBe("SELECT 1;");
+  expect(queries[2]?.text).toBe("COMMIT");
+  let previous = 65_000;
+  for (const query of queries) {
+    expect(Number.isInteger(query.query_timeout)).toBe(true);
+    expect(query.query_timeout).toBeGreaterThan(0);
+    expect(query.query_timeout).toBeLessThanOrEqual(previous);
+    previous = query.query_timeout;
+  }
+});
 test("invalid setup limits never issue SQL", async () => {
   let queried = false;
   const client = {

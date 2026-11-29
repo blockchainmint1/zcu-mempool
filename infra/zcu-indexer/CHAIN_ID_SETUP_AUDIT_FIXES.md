@@ -14,6 +14,16 @@ Correct the ZCU network identity, isolate bounded schema setup from ordinary rep
 
 ## Verification boundaries
 
+### Required checklist for subsequent auditor handoffs
+
+- Run `bun run typecheck:infra` for all four independent server packages; passing Bun tests alone does not establish compilation.
+- Include the command, outcome and exact reviewed commit in the handoff; do not describe an unrun check as passing.
+- Run relevant setup/recovery regressions; use only a disposable localhost `zcu_replay_test` database for fault tests.
+- Before deployment, confirm the pinned indexer image builds in a Docker-capable environment. If Docker is unavailable, explicitly report the image-build check as pending rather than substitute a test result.
+- Preserve the cumulative driver timeout, separate transaction queries and fatal setup handling when correcting driver typings.
+
+The D1 compile follow-up declares a local `TimedQuery` extending `pg.QueryConfig` with the runtime-supported `query_timeout` field. It uses a checked variable, not an unchecked assertion or dependency-wide type override; the runtime query object and all timeout values remain unchanged.
+
 The regression suite includes a real disposable PostgreSQL database named `zcu_replay_test` on localhost, never the production `DATABASE_URL`. New setup checks exercise a 5.2-second successful initialization despite an unchanged five-second ordinary-query bound; transaction-local timeout reset; production schema idempotency; statement timeout; cumulative client timeout over individually short statements; blocked locks; invalid SQL; and real backend termination during pending setup. They require a single fatal attempt, no committed partial DDL, and independent singleton-lock reacquisition. Existing connection-loss/ambiguous-save recovery tests remain intact.
 
 The live public node returned `eth_chainId = 0x55dc4a9`. The running explorer's About page displayed `90031273 (0x55dc4a9)` with no browser runtime errors. Content-route metadata, including the dashboard, was inspected; unrelated presentation was not changed.

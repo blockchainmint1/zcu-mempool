@@ -1,5 +1,11 @@
 # Roadmap
 
+## Approved D1 compile follow-up
+
+- [x] Correct the local PostgreSQL query typing without changing runtime timeouts or safety checks.
+- [x] Require infrastructure compilation evidence and explicit image-build limitations in auditor handoffs.
+- [x] Verify all four server packages and setup regressions; deliver a committed auditor packet without changing live servers.
+
 ## Approved chain identity and replay setup follow-ups
 
 - [x] Correct decimal/hexadecimal network identity and add a regression.
