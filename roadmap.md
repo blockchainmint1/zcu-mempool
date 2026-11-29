@@ -23,6 +23,9 @@
 
 ## Full balance-history preparation
 
+- [x] Locate and independently verify the original ZCU genesis export from the official installer; no separate Bobby-supplied copy is needed.
+- [x] Prepare the separate authenticated-peer archive server, private RPC access, validation checks and exact operator commands without activating replay.
+- [ ] Launch and acceptance-test the archive server after third-party review and explicit AWS capacity approval (no host or purchase has been made).
 - [x] Prepare an isolated archive-state replay worker with complete account-touch discovery, exact closing balances, contiguous checkpoints and reorg-safe recovery.
 - [x] Prepare authenticated indexed history reads and TXC-style date ranges with honest replay coverage and recent-node fallback.
 - [x] Add regression coverage and an operator/auditor handoff; do not deploy or publish.

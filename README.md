@@ -23,11 +23,11 @@ ZCU mempool is the block explorer for **Zero Chill Units**, an independent EVM c
 
 Search an address, transaction, or block. Follow the latest activity. Inspect token transfers and published contract sources. See what is waiting in the transaction pool, and how the network is moving.
 
-| Follow | Inspect | Understand |
-| :--- | :--- | :--- |
-| Latest blocks and pending transactions | Addresses, balances, and indexed history | Network difficulty and estimated hashrate |
-| Gas-price demand in the txpool | ERC-20 / ERC-721 activity and token holders | Average, fastest, and slowest block intervals |
-| Richlist and mining activity | Verified contract sources and ABIs | Gas usage, block size, and transaction charts |
+| Follow                                 | Inspect                                     | Understand                                    |
+| :------------------------------------- | :------------------------------------------ | :-------------------------------------------- |
+| Latest blocks and pending transactions | Addresses, balances, and indexed history    | Network difficulty and estimated hashrate     |
+| Gas-price demand in the txpool         | ERC-20 / ERC-721 activity and token holders | Average, fastest, and slowest block intervals |
+| Richlist and mining activity           | Verified contract sources and ABIs          | Gas usage, block size, and transaction charts |
 
 > **Real chain data, honest limits.** Unavailable data is not presented as a healthy zero. Loaded feed values remain visible with an outage warning. Gas-price tiles represent sampled demand—not promises about the next block.
 
@@ -35,11 +35,11 @@ Search an address, transaction, or block. Follow the latest activity. Inspect to
 
 **HME—the Honest Money Ecosystem—is the umbrella for TXC, ISK, ZCU, and the wallets, explorers, apps, and services built around them.** This repository is one piece of that mission: make money and the infrastructure supporting it easier to inspect, understand, and use.
 
-| Coin | Place in the family | Learn more |
-| :--- | :--- | :--- |
-| **TXC · TEXITcoin** | The TEXITcoin blockchain and its Omni Layer 2 ecosystem | [TEXITcoin builder guide](https://texitcoin.org/build) |
-| **ISK** | A fellow Honest Money Ecosystem coin | [Honest Money Ecosystem](https://honest.money) |
-| **ZCU · Zero Chill Units** | An independent EVM chain with its own explorer, tokens, and contract tooling | [ZCU builder guide](https://zerochill.com/build) |
+| Coin                       | Place in the family                                                          | Learn more                                             |
+| :------------------------- | :--------------------------------------------------------------------------- | :----------------------------------------------------- |
+| **TXC · TEXITcoin**        | The TEXITcoin blockchain and its Omni Layer 2 ecosystem                      | [TEXITcoin builder guide](https://texitcoin.org/build) |
+| **ISK**                    | A fellow Honest Money Ecosystem coin                                         | [Honest Money Ecosystem](https://honest.money)         |
+| **ZCU · Zero Chill Units** | An independent EVM chain with its own explorer, tokens, and contract tooling | [ZCU builder guide](https://zerochill.com/build)       |
 
 The family includes **block explorers, wallet infrastructure, token tools, contract verification, and ecosystem services**. ZCU's explorer lives here; the repository also contains bundled TEXITcoin indexing and Electrum wallet services under [`infra/txc-stack`](infra/txc-stack/README.md).
 
@@ -47,17 +47,17 @@ Building a connected service? Read the **[current Honest Money API reference](ht
 
 ## ZCU at a glance
 
-| Property | Value |
-| :--- | :--- |
-| Network | Zero Chill Units Mainnet |
-| Native coin | **ZCU**, 18 decimals |
-| Chain ID | **90031273** · `0x55dc4a9` |
-| Consensus | Scrypt PoW + AuxPoW merged mining |
-| Client family | Geth v1.10.26 fork |
-| Gas-price unit | **gwei** |
-| Explorer | [mempool.zerochill.com](https://mempool.zerochill.com) |
-| Node RPC | [node-zcu.honest.money](https://node-zcu.honest.money) |
-| Node source | [blockchainmint1/zcu-geth](https://github.com/blockchainmint1/zcu-geth) |
+| Property       | Value                                                                   |
+| :------------- | :---------------------------------------------------------------------- |
+| Network        | Zero Chill Units Mainnet                                                |
+| Native coin    | **ZCU**, 18 decimals                                                    |
+| Chain ID       | **90031273** · `0x55dc4a9`                                              |
+| Consensus      | Scrypt PoW + AuxPoW merged mining                                       |
+| Client family  | Geth v1.10.26 fork                                                      |
+| Gas-price unit | **gwei**                                                                |
+| Explorer       | [mempool.zerochill.com](https://mempool.zerochill.com)                  |
+| Node RPC       | [node-zcu.honest.money](https://node-zcu.honest.money)                  |
+| Node source    | [blockchainmint1/zcu-geth](https://github.com/blockchainmint1/zcu-geth) |
 
 ZCU is **not a Bitcoin-style UTXO chain**, and its tokens are **not Omni assets**. TXC-specific fee rates, retarget rules, and projected-block assumptions are deliberately not copied into ZCU.
 
@@ -134,16 +134,17 @@ GitHub Actions runs regression tests, lint, and type checks on pushes and pull r
 
 ## Builder & operator library
 
-| Guide | What you will find |
-| :--- | :--- |
-| [Explorer API](https://mempool.zerochill.com/docs) | Public explorer endpoints and examples |
-| [ZCU indexer setup & maintenance](infra/zcu-indexer/README.md) | Server prerequisites, installation, history indexing, certificates, and backups |
-| [TEXITcoin wallet stack](infra/txc-stack/README.md) | Bundled node, indexing, and Electrum services |
-| [Electrum migration runbook](infra/txc-stack/ELECTRUM_MIGRATION_RUNBOOK.md) | Wallet-service migration guidance |
-| [Audit remediation & operational status](infra/AUDIT_REMEDIATION.md) | Safeguards implemented in code and remaining deployment work |
-| [TXC / ZCU comparison](infra/TXC_VISUAL_COMPARISON.md) | Visual alignment, deliberate chain differences, and verification notes |
-| [ZCU node builder guide](https://zerochill.com/build) | Chain-specific node and builder information |
-| [TEXITcoin builder guide](https://texitcoin.org/build) | TXC blockchain and Omni Layer 2 information |
+| Guide                                                                       | What you will find                                                                           |
+| :-------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
+| [Explorer API](https://mempool.zerochill.com/docs)                          | Public explorer endpoints and examples                                                       |
+| [ZCU indexer setup & maintenance](infra/zcu-indexer/README.md)              | Server prerequisites, installation, history indexing, certificates, and backups              |
+| [Private ZCU archive preparation](infra/zcu-archive/README.md)              | Verified genesis, pinned node build, authenticated peers, private RPC, and acceptance checks |
+| [TEXITcoin wallet stack](infra/txc-stack/README.md)                         | Bundled node, indexing, and Electrum services                                                |
+| [Electrum migration runbook](infra/txc-stack/ELECTRUM_MIGRATION_RUNBOOK.md) | Wallet-service migration guidance                                                            |
+| [Audit remediation & operational status](infra/AUDIT_REMEDIATION.md)        | Safeguards implemented in code and remaining deployment work                                 |
+| [TXC / ZCU comparison](infra/TXC_VISUAL_COMPARISON.md)                      | Visual alignment, deliberate chain differences, and verification notes                       |
+| [ZCU node builder guide](https://zerochill.com/build)                       | Chain-specific node and builder information                                                  |
+| [TEXITcoin builder guide](https://texitcoin.org/build)                      | TXC blockchain and Omni Layer 2 information                                                  |
 
 ## Security is part of the product
 
