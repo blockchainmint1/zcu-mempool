@@ -86,7 +86,7 @@ export const REST_GROUPS: EndpointGroup[] = [
         method: "GET",
         path: "/api/v1/address/:addr/balance-history?blocks=128",
         summary:
-          "Exact recent account balances, including rewards and fees. blocks accepts 32 or 128 only; at most 32 samples. Values are decimal wei strings pinned to canonical block hashes. source=live-node and window=recent-blocks; not full historical coverage. Missing samples are explicit, and unavailable data returns a non-cacheable 503.",
+          "Balance history: window=7d, 30d or all uses the optional archive-replay indexer (256 exact closing-balance samples maximum). Coverage reports the replay checkpoint and lag relative to the chain index. Without indexed history, returns source=live-node, window=recent-blocks and the original requestedWindow. Recent reads accept blocks=32 or 128 only, at most 32 samples; values are decimal wei strings pinned to canonical hashes. Missing samples are explicit, and unavailable data returns a non-cacheable 503. Indexed responses are no-store.",
       },
     ],
   },

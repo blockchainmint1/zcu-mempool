@@ -6,14 +6,25 @@ export interface BalancePoint {
   balance: string;
 }
 
+export type BalanceWindow = "recent-blocks" | "7d" | "30d" | "all";
+
 export interface BalanceHistory {
   address: string;
-  source: "live-node";
-  window: "recent-blocks";
-  requestedBlocks: number;
+  source: "live-node" | "indexer";
+  window: BalanceWindow;
+  requestedWindow?: BalanceWindow;
+  requestedBlocks?: number;
   sampledBlocks: number;
   missingSamples: number;
   history: BalancePoint[];
+  coverage?: {
+    fromBlock: number;
+    throughBlock: number;
+    throughHash: string;
+    indexedTip: number;
+    lagBlocks: number;
+    caughtUpToIndexer: boolean;
+  };
 }
 
 export function balanceSampleHeights(tip: number, blocks: 32 | 128): number[] {

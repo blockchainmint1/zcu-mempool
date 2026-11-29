@@ -10,6 +10,7 @@
 // rather than erroring out.
 
 const DEFAULT_TIMEOUT_MS = 8000;
+import type { BalanceHistory } from "./balance-history";
 
 export interface IndexerTx {
   hash: string;
@@ -111,7 +112,11 @@ export function indexerConfigured(): boolean {
   return !!process.env["ZCU_INDEXER_URL"];
 }
 
-async function call<T>(path: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T | null> {
+async function call<T>(
+  path: string,
+  timeoutMs = DEFAULT_TIMEOUT_MS,
+  signal?: AbortSignal,
+): Promise<T | null> {
   const base = process.env["ZCU_INDEXER_URL"];
   const token = process.env["ZCU_INDEXER_TOKEN"];
   if (!base) return null;
@@ -123,7 +128,7 @@ async function call<T>(path: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T 
   try {
     const res = await fetch(url, {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
-      signal: ctrl.signal,
+      signal: signal ? AbortSignal.any([ctrl.signal, signal]) : ctrl.signal,
     });
     if (!res.ok) {
       console.error(`[indexer] ${path} -> HTTP ${res.status}`);
@@ -153,6 +158,18 @@ export function getAddressTxs(
   pageSize = 25,
 ): Promise<IndexerTxPage | null> {
   return call<IndexerTxPage>(`/address/${address.toLowerCase()}/txs${qs({ page, pageSize })}`);
+}
+
+export function getAddressBalanceHistory(
+  address: string,
+  window: "7d" | "30d" | "all",
+  signal: AbortSignal,
+): Promise<BalanceHistory | null> {
+  return call<BalanceHistory>(
+    `/address/${address.toLowerCase()}/balance-history${qs({ window, limit: 256 })}`,
+    4000,
+    signal,
+  );
 }
 
 export function getAddressTokenTransfers(

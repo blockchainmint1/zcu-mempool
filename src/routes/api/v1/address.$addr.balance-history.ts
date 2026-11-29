@@ -3,6 +3,7 @@ import { errorResponse, jsonResponse, optionsHandler } from "@/lib/api/cors";
 import { rpc, rpcBatch, toHexQuantity } from "@/lib/zcu/rpc";
 import { balancePoint, balanceSampleHeights } from "@/lib/zcu/balance-history";
 import type { BalanceHistory, BalancePoint } from "@/lib/zcu/balance-history";
+import { getAddressBalanceHistory } from "@/lib/zcu/indexer";
 
 type Header = { number: string; timestamp: string; hash: string };
 
@@ -12,12 +13,32 @@ export const Route = createFileRoute("/api/v1/address/$addr/balance-history")({
       OPTIONS: optionsHandler,
       GET: async ({ params, request }) => {
         if (!/^0x[0-9a-fA-F]{40}$/.test(params.addr)) return errorResponse("Invalid address", 400);
-        const value = new URL(request.url).searchParams.get("blocks") ?? "128";
+        const search = new URL(request.url).searchParams;
+        const requested = search.get("window") ?? "recent-blocks";
+        if (
+          requested !== "recent-blocks" &&
+          requested !== "7d" &&
+          requested !== "30d" &&
+          requested !== "all"
+        )
+          return errorResponse("window must be recent-blocks, 7d, 30d or all", 400);
+        const value = search.get("blocks") ?? "128";
         if (value !== "32" && value !== "128")
           return errorResponse("blocks must be 32 or 128", 400);
         const blocks = value === "32" ? 32 : 128;
         const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]);
         try {
+          if (requested !== "recent-blocks") {
+            const indexed = await getAddressBalanceHistory(params.addr, requested, signal);
+            if (
+              indexed?.source === "indexer" &&
+              indexed.window === requested &&
+              indexed.coverage &&
+              indexed.history.length > 1
+            ) {
+              return jsonResponse(indexed, { headers: { "Cache-Control": "no-store" } });
+            }
+          }
           const tip = await rpc<Header | null>("eth_getBlockByNumber", ["latest", false], signal);
           if (!tip) return errorResponse("Balance history is temporarily unavailable", 503);
           const heights = balanceSampleHeights(Number(BigInt(tip.number)), blocks);
@@ -47,6 +68,7 @@ export const Route = createFileRoute("/api/v1/address/$addr/balance-history")({
             address: params.addr.toLowerCase(),
             source: "live-node",
             window: "recent-blocks",
+            requestedWindow: requested,
             requestedBlocks: blocks,
             sampledBlocks: history.length,
             missingSamples: heights.length - history.length,

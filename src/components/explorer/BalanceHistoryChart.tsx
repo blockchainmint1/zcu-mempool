@@ -12,13 +12,14 @@ import {
 import { Button } from "@/components/ui/button";
 import { zcu } from "@/lib/zcu/api";
 import { formatZcu } from "@/lib/zcu/format";
+import type { BalanceWindow } from "@/lib/zcu/balance-history";
 
 export function BalanceHistoryChart({ address }: { address: string }) {
-  const [blocks, setBlocks] = useState<32 | 128>(128);
+  const [window, setWindow] = useState<BalanceWindow>("all");
   const gradient = useId().replace(/:/g, "");
   const query = useQuery({
-    queryKey: ["zcu", "balance-history", address, blocks],
-    queryFn: () => zcu.balanceHistory(address, blocks),
+    queryKey: ["zcu", "balance-history", address, window],
+    queryFn: () => zcu.indexedBalanceHistory(address, window),
     staleTime: 60_000,
     refetchInterval: 60_000,
     retry: false,
@@ -27,6 +28,7 @@ export function BalanceHistoryChart({ address }: { address: string }) {
   const series = history.map((point) => ({ ...point, zcu: Number(BigInt(point.balance)) / 1e18 }));
   const first = history[0];
   const last = history.at(-1);
+  const indexed = query.data?.source === "indexer";
   const date = (timestamp: number) =>
     new Date(timestamp * 1000).toLocaleString(undefined, {
       month: "short",
@@ -44,25 +46,39 @@ export function BalanceHistoryChart({ address }: { address: string }) {
         <div>
           <h2 className="font-display text-sm uppercase tracking-widest">Balance history</h2>
           <p className="font-mono text-[10px] text-muted-foreground mt-1">
-            ZCU · recent account balances
+            {indexed ? "ZCU · indexed closing balances" : "ZCU · recent account balances"}
           </p>
         </div>
         <div className="inline-flex rounded-sm border border-border bg-surface p-0.5">
-          {([32, 128] as const).map((count) => (
+          {(["recent-blocks", "7d", "30d", "all"] as const).map((value) => (
             <Button
-              key={count}
+              key={value}
               type="button"
               size="sm"
-              variant={blocks === count ? "default" : "ghost"}
-              aria-pressed={blocks === count}
-              onClick={() => setBlocks(count)}
+              variant={window === value ? "default" : "ghost"}
+              aria-pressed={window === value}
+              onClick={() => setWindow(value)}
               className="h-7 rounded-sm px-3 font-mono text-[11px]"
             >
-              {count} blocks
+              {value === "recent-blocks" ? "Recent" : value === "all" ? "All" : value.toUpperCase()}
             </Button>
           ))}
         </div>
       </div>
+      {query.data && !indexed && window !== "recent-blocks" && (
+        <p role="status" className="px-4 py-2 text-xs text-warning">
+          Long-term history is not available yet · showing recent blocks instead.
+        </p>
+      )}
+      {indexed && query.data?.coverage && (
+        <p role="status" className="px-4 py-2 text-xs text-muted-foreground">
+          Indexed from genesis through block {query.data.coverage.throughBlock.toLocaleString()}
+          {query.data.coverage.lagBlocks > 0
+            ? ` · replay is ${query.data.coverage.lagBlocks.toLocaleString()} blocks behind the chain index`
+            : " · caught up to the chain index"}
+          .
+        </p>
+      )}
       {query.isError && query.data && (
         <p role="status" className="px-4 py-2 text-xs text-warning">
           Connection unavailable · showing last-known balances.
@@ -95,10 +111,15 @@ export function BalanceHistoryChart({ address }: { address: string }) {
                 domain={["dataMin", "dataMax"]}
                 minTickGap={50}
                 tickFormatter={(timestamp: number) =>
-                  new Date(timestamp * 1000).toLocaleTimeString(undefined, {
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
+                  indexed
+                    ? new Date(timestamp * 1000).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                      })
+                    : new Date(timestamp * 1000).toLocaleTimeString(undefined, {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
                 }
                 stroke="var(--color-muted-foreground)"
                 fontSize={10}
@@ -130,7 +151,7 @@ export function BalanceHistoryChart({ address }: { address: string }) {
                 }}
               />
               <Area
-                type="linear"
+                type={indexed ? "stepAfter" : "linear"}
                 dataKey="zcu"
                 stroke="var(--color-primary)"
                 strokeWidth={2}
@@ -151,8 +172,9 @@ export function BalanceHistoryChart({ address }: { address: string }) {
           </p>
         )}
         <p>
-          Live-node sample includes mining rewards and fees. Older balance history is not stored;
-          this is not full account history.
+          {indexed
+            ? "Exact block-closing balances include rewards, fees and internal transfers · time buckets carry forward the last recorded balance."
+            : "Live-node sample includes mining rewards and fees · recent blocks only, not full account history."}
         </p>
       </div>
     </section>

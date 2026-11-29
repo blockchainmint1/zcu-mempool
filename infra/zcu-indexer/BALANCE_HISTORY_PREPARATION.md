@@ -1,0 +1,131 @@
+# Full ZCU balance history — prepared, not deployed
+
+## What this prepares
+
+An opt-in worker records every changed account's exact **block-closing balance**, starting at genesis. The existing explorer/indexer remain the public read path. The worker uses a **separate private archive node** that replays ZCU's actual consensus and EVM execution, instead of guessed reward formulas or transaction totals. The chart gains Recent, 7D, 30D and All ranges and identifies actual replay coverage.
+
+This is **not** a claim that full history is available today. The public node prunes old account state. The original genesis export and a separate archive node have not been supplied or provisioned. No live server commands, cloud purchases, schema changes, node restarts or publishing were performed during preparation.
+
+## Why an archive node
+
+Blocks and transaction receipts alone do not expose all native ZCU balance movements. Internal contract calls, CREATE/CREATE2, SELFDESTRUCT, reverted execution, gas fees and consensus rewards must be accounted for. A clean full-sync archive node executes those rules and retains historical state. Enabling archive mode **on the existing pruned database does not recreate its missing state**; use a separate empty data directory and the verified original genesis, then sync the chain from the beginning.
+
+The worker asks the native `callTracer` for touched accounts and queries their final `eth_getBalance` by canonical block hash. It does not sum trace values. The block miner is always included, even in empty blocks. This avoids hardcoding the observed reward amount and preserves failed-transaction fees and reverted transfers correctly.
+
+Reviewed node source: `blockchainmint1/zcu-geth` commit `a877cbb27062ff7f42f8336075a911d1dc18ed4b`, including `eth/tracers/native/call.go`, `eth/tracers/api.go`, `core/state_processor.go` and `consensus/scrypt/consensus.go`. This source version returns one trace per transaction **in order, without txHash fields**. It rejects uncle blocks and credits the header coinbase during finalization. The operator/auditor must confirm that the archive binary matches the accepted chain rules. Unsupported DAO-style non-transaction balance mutations are rejected by the genesis validator.
+
+## Prerequisites before any deployment
+
+1. Third-party review of this change, and approval of the exact explorer/indexer and ZCU geth commits.
+2. A separately provisioned, private ZCU archive node. Capacity, storage growth, synchronization time and cost require measurement; no unverified sizes or prices are promised. Do not put replay on the production public-node host. Do not publicly expose debug, admin or tracing methods.
+3. The **original complete genesis JSON** exported from the real ZCU node, not a hand-written address list. Re-initialize it in a disposable data directory with the audited ZCU geth binary and verify the mainnet genesis hash. This proves that the allocation list belongs to the starting state; checking a few balances alone cannot prove that no premine accounts were omitted.
+4. Clean archive sync from genesis, retaining all states. Verify old-block EIP-1898 balances and native `callTracer` with `reexec: 0`. The archive RPC must be reachable from the indexer container over a private, firewall-restricted connection. The hostname of the existing public node is explicitly refused by the worker; operators must also ensure a private alias is not pointing to that same node.
+5. A validated database backup, sufficient indexer disk space, and deployment of a pinned approved commit through the existing runbook. The history profile is excluded from the normal `deploy.sh` service list.
+
+## Prepared operator commands — ONLY after the prerequisites and audit
+
+Use the **ZCU indexer server console**, not the production node console and not Lovable's editor. Docker Compose, Bash, Python 3, GNU coreutils, and the audited ZCU geth executable must already be installed. The original genesis file must already have been securely copied to `/opt/zcu-indexer/data/balance-history/genesis.json`. The approved code must already be deployed to `/opt/zcu-indexer` by the pinned-commit deployment procedure. No clone, pull or guessed binary download is included here.
+
+Become root and enter the stack directory:
+
+```bash
+sudo -i
+cd /opt/zcu-indexer
+test -f .env
+test -f data/balance-history/genesis.json
+test -f verify-balance-genesis.sh
+```
+
+Verify genesis using the **actual installed path** you enter at the prompt. The script uses a disposable directory; it never opens the existing node data directory. Its geth-console invocation still requires real-binary verification before deployment because no ZCU binary is available in this preparation environment.
+
+```bash
+read -r -p "Full path of the audited ZCU geth executable: " BALANCE_GETH_BIN
+export BALANCE_GETH_BIN
+BALANCE_GENESIS_SHA256="$(bash ./verify-balance-genesis.sh ./data/balance-history/genesis.json)" || exit 1
+export BALANCE_GENESIS_SHA256
+```
+
+Enter the **real private archive RPC URL** provided by your server operator. Do not enter the public node URL. The following saves these settings without printing the URL or existing passwords; it preserves all other settings and does not start anything:
+
+```bash
+read -r -s -p "Private archive RPC URL: " BALANCE_ARCHIVE_RPC_URL
+printf '\n'
+export BALANCE_ARCHIVE_RPC_URL
+python3 - <<'PY'
+import os
+from pathlib import Path
+from urllib.parse import urlparse
+url = os.environ['BALANCE_ARCHIVE_RPC_URL']
+p = urlparse(url)
+if p.scheme not in ('http', 'https') or not p.hostname or p.hostname == 'node-zcu.honest.money':
+    raise SystemExit('A separate private archive RPC URL is required')
+digest = os.environ['BALANCE_GENESIS_SHA256']
+if len(digest) != 64 or any(c not in '0123456789abcdef' for c in digest):
+    raise SystemExit('Genesis verification digest is invalid')
+if '\n' in url or '\r' in url or "'" in url:
+    raise SystemExit('Archive URL contains unsupported configuration characters')
+path = Path('.env')
+lines = path.read_text().splitlines()
+keys = ('BALANCE_ARCHIVE_RPC_URL', 'BALANCE_GENESIS_SHA256')
+lines = [line for line in lines if not any(line.startswith(k + '=') for k in keys)]
+lines.extend(["BALANCE_ARCHIVE_RPC_URL='" + url + "'", 'BALANCE_GENESIS_SHA256=' + digest])
+path.write_text('\n'.join(lines) + '\n')
+path.chmod(0o600)
+print('Archive settings saved; no services were started.')
+PY
+```
+
+Take a validated backup immediately before enabling history, then start only the optional history worker:
+
+```bash
+STACK_DIR=/opt/zcu-indexer bash ./backup.sh
+docker compose --profile balance-history up -d --build balance-history
+docker compose --profile balance-history logs --tail=40 balance-history
+```
+
+Pause replay without touching the node, API or regular indexer:
+
+```bash
+docker compose --profile balance-history stop balance-history
+```
+
+Check progress without passwords or private URLs appearing in output:
+
+```bash
+docker compose exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT number,timestamp FROM balance_history_blocks ORDER BY number DESC LIMIT 1;"'
+```
+
+## Integrity and resource limits
+
+- One worker owns a session advisory lock; one block at a time; 250 ms minimum pause between committed blocks and a 5-second pause after failure. No browser-triggered backfill and no server-function seeding.
+- Complete trace count and valid nested call frames are required. Tracer failures, missing archival balances, changed parents, wrong genesis, unsupported uncle rules or canonical changes pause replay without committing partial progress.
+- Maximum 4,096 touched/genesis accounts, 8,192 call frames, 16 MiB RPC responses, 32 balances per batch, a shared 30-second network deadline per block and 15-second per-transaction trace timeout. The private archive node must also have its own admission/resource restrictions: the tracer may internally run several transactions concurrently.
+- Worker container: 512 MiB memory, 256 MiB JS heap, one CPU and 64 process limit; no host ports, read-only filesystem and read-only genesis mount. Archive-node capacity is separate and remains unprovisioned.
+- Each block and its changed balances commit in one transaction. Composite canonical block/hash foreign keys protect fork identity and cascade removal on canonical rollback. All touched accounts are queried, but only new or changed balances are stored. Values are bulk-inserted rather than one query per address; four data statements have 2-second individual limits, lock waits have a 500 ms limit, and idle transactions terminate after 10 seconds. No remote calls occur while canonical locks are held. Real multi-connection rollback contention still needs an operator/test-database acceptance check. The current richlist balance refresh is not modified.
+- The separate genesis digest is checked on restart and written to every history checkpoint. Changing the export is refused while history exists. The operator must keep the verified original export alongside backups. The digest and listed-account comparisons are NOT proof that the allocation list is complete: independent initialization to the pinned genesis hash is a mandatory operator/auditor gate. Skipping that verification could falsely label an omitted premine account as zero. Genesis loading is bounded while streaming, before the whole file is allocated.
+- History reads use a repeatable-read snapshot, a 5-second SQL statement timeout and at most 500 requested samples (explorer asks for 256). Timestamp samples carry forward the latest exact balance; they are never averages or invented transaction deltas.
+- A missing value is zero **only within the verified, contiguous indexed history** for an account absent from genesis and never previously touched. Missing live-node samples still mean unavailable, never zero.
+- Replay coverage is separate from ordinary indexer/node health. “Caught up” is relative to the chain index, not a claim that the live node is synchronized. All indexed browser responses are no-store to prevent cached fork balances. Live fallback has at most 32 samples and reports the actual recent window and original requested range. A sanitized paused-block/reason code distinguishes capacity/configuration problems from state/trace outages without logging private URLs or credentials. Limits are not claimed as consensus limits: legitimate oversized blocks require reviewed capacity changes before replay can resume.
+
+## Acceptance before calling full history live
+
+1. Archive has verified chain ID/genesis and old balances; trace tests cover contract creation, internal movement, reversion and SELFDESTRUCT.
+2. Replay starts at block zero, catches up without skipped blocks, and restarts without duplicate effects.
+3. Exact recent replay balances agree with direct canonical archive balances for the required reward address and several ordinary/contract accounts.
+4. A controlled test-chain reorg removes orphan history, restores carry-forward values and resumes only on the replacement canonical chain.
+5. Authenticated `/address/:addr/balance-history?window=all&limit=256` shows real coverage and no unbounded reads. The explorer returns indexed data for All/7D/30D, retains recent fallback during outage, and labels lag clearly.
+6. Verify private tracing remains unreachable from the internet and that replay load does not affect production reads; verify backup recovery includes both canonical and balance-history tables.
+
+## Preparation verification versus pending checks
+
+Source-backed implementation, PostgreSQL-compatible regression tests and browser tests are performed locally. No archive replay or production backfill has been run; no original genesis export or ZCU executable is available here. The executable genesis-check script and future operator commands are prepared but cannot be claimed operationally verified. A third-party review and the above acceptance checks are mandatory before publishing or enabling the worker.
+
+### Completed local evidence
+
+- Full repository suite: **67 passed, 0 failed**, 182 assertions across 23 files. Includes replay allocations, reward-account touches, internal creation, selfdestruct, reverted calls, missing traces, canonical parent failures, sparse balances, zero transitions, rollback and replacement-fork replay, hash-pinned reordered RPC responses and bounded genesis-file loading.
+- Both changed infrastructure packages passed TypeScript checks. Targeted lint and whitespace checks passed; preview build reported OK.
+- Opt-in Compose profile parsed successfully: normal deployment does not start it, filesystem is read-only, and no worker ports are published.
+- All six operator command blocks and the disposable genesis verifier passed Bash syntax checks; commands were **not executed** on any server.
+- Browser verification on the real account at 1259×930 and 390×844: live balance curve, All/7D fallback warning, invalid-window rejection, no mobile page overflow and no page runtime errors.
+- A separately identified indexed-response fixture verified the prepared indexed chart, partial-replay lag warning and 30D selection. This is UI evidence only, **not live archive/backfill evidence**.
+- Read-only second review highlighted complete-genesis proof, per-account lock duration, oversized file allocation and indistinguishable stall reasons. The runbook explicitly retains complete-genesis proof as a mandatory external gate; writes were bulked with fixed query limits, export reads bounded during streaming, and paused-block reason codes added. Real independent-connection contention and actual geth executable verification remain acceptance work, not claimed completed.

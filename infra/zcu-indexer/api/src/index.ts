@@ -14,6 +14,7 @@ import {
   addressTokenBalances,
 } from "./tokens.js";
 import { getContract, listCompilers, verifyContract, VerifyError } from "./verify.js";
+import { readBalanceHistory } from "./balance-history.js";
 
 const { Pool } = pg;
 
@@ -480,12 +481,34 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, await getContract(pool, contractMatch[1]!.toLowerCase()));
     }
 
-    const addrMatch = /^\/address\/(0x[0-9a-fA-F]{40})(\/txs|\/tokens|\/balances)?$/.exec(path);
+    const addrMatch =
+      /^\/address\/(0x[0-9a-fA-F]{40})(\/txs|\/tokens|\/balances|\/balance-history)?$/.exec(path);
     if (addrMatch) {
-      const addr = addrMatch[1]!.toLowerCase();
+      const matched = addrMatch[1];
+      if (!matched) return json(res, 400, { error: "Invalid address" });
+      const addr = matched.toLowerCase();
       if (!ADDRESS_RE.test(addr)) return json(res, 400, { error: "Invalid address" });
 
       const sub = addrMatch[2];
+      if (sub === "/balance-history") {
+        const window = url.searchParams.get("window") ?? "all";
+        const rawLimit = url.searchParams.get("limit") ?? "256";
+        if (
+          (window !== "7d" && window !== "30d" && window !== "all") ||
+          !/^\d{1,3}$/.test(rawLimit) ||
+          Number(rawLimit) < 2 ||
+          Number(rawLimit) > 500
+        )
+          return json(res, 400, { error: "window must be 7d, 30d or all; limit must be 2–500" });
+        try {
+          const result = await readBalanceHistory(pool, addr, window, Number(rawLimit));
+          return result
+            ? json(res, 200, result)
+            : json(res, 503, { error: "Balance replay has not started" });
+        } catch {
+          return json(res, 503, { error: "Indexed balance history unavailable" });
+        }
+      }
       if (sub === "/txs") return json(res, 200, await addressTxs(addr, page, pageSize));
       if (sub === "/tokens")
         return json(res, 200, await addressTokenTransfers(addr, page, pageSize));

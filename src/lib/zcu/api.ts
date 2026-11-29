@@ -6,7 +6,7 @@
 // touching the client.
 
 import { ZCU_API_BASE } from "./network";
-import type { BalanceHistory } from "./balance-history";
+import type { BalanceHistory, BalanceWindow } from "./balance-history";
 import type {
   ZcuAddressDetail,
   ZcuRichlist,
@@ -58,6 +58,8 @@ export const zcu = {
     get<ZcuAddressDetail>(`/address/${addr}?page=${page}&pageSize=${pageSize}`),
   balanceHistory: (addr: string, blocks: 32 | 128 = 128) =>
     get<BalanceHistory>(`/address/${addr}/balance-history?blocks=${blocks}`),
+  indexedBalanceHistory: (addr: string, window: BalanceWindow) =>
+    get<BalanceHistory>(`/address/${addr}/balance-history?window=${window}`),
   addressTokens: (addr: string, page = 1, pageSize = 25) =>
     get<ZcuTokenTransferPage>(`/address/${addr}/tokens?page=${page}&pageSize=${pageSize}`),
 

@@ -1,11 +1,18 @@
 # Roadmap
 
+## Full balance-history preparation
+
+- [x] Prepare an isolated archive-state replay worker with complete account-touch discovery, exact closing balances, contiguous checkpoints and reorg-safe recovery.
+- [x] Prepare authenticated indexed history reads and TXC-style date ranges with honest replay coverage and recent-node fallback.
+- [x] Add regression coverage and an operator/auditor handoff; do not deploy or publish.
+- [ ] Replay and verify the full chain (requires a separately provisioned ZCU archive node and audited deployment).
+
 ## Address balance chart
 
 - [x] Add a TXC-family chart of exact, fork-safe recent ZCU account balances, including rewards.
 - [x] Label the available dates honestly; do not reconstruct balances from incomplete transaction history.
 - [x] Verify the real account on desktop/mobile, run regressions, and deliver the auditor handoff.
-- [ ] Long-term balance history (blocked by pruned node state and no indexed balance snapshots; requires separate server preparation and deployment).
+- [ ] Enable long-term balance history (preparation complete; requires verified original genesis, a separate private archive node, third-party audit and deployment).
 
 ## Confirmed audit follow-ups
 

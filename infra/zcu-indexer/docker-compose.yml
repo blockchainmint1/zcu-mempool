@@ -39,6 +39,32 @@ services:
         max-size: "10m"
         max-file: "5"
 
+  balance-history:
+    profiles: ["balance-history"]
+    build: ./indexer
+    command: ["node", "--max-old-space-size=256", "dist/balance-history-worker.js"]
+    restart: "no"
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    read_only: true
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-zcu}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zcu_index}
+      PG_POOL_MAX: 2
+      BALANCE_ARCHIVE_RPC_URL: ${BALANCE_ARCHIVE_RPC_URL:-}
+      BALANCE_GENESIS_FILE: /history/genesis.json
+      BALANCE_GENESIS_SHA256: ${BALANCE_GENESIS_SHA256:-}
+    volumes:
+      - ./data/balance-history/genesis.json:/history/genesis.json:ro
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   api:
     build: ./api
     restart: unless-stopped
