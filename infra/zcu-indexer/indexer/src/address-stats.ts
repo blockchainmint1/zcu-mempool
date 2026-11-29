@@ -1,5 +1,13 @@
 // Rebuild from canonical rows, never from an accumulated counter. Self-transfers
 // share a transaction hash and therefore contribute once.
+export const UPSERT_ADDRESS = `INSERT INTO addresses (address, first_seen_block, last_seen_block, tx_count, is_contract)
+VALUES ($1,$2,$3,$4,$5)
+ON CONFLICT (address) DO UPDATE SET
+  first_seen_block = LEAST(addresses.first_seen_block, EXCLUDED.first_seen_block),
+  last_seen_block = GREATEST(addresses.last_seen_block, EXCLUDED.last_seen_block),
+  tx_count = addresses.tx_count + EXCLUDED.tx_count,
+  balance_updated_at = NULL`;
+
 export const REBUILD_ADDRESS_STATS = `
 WITH touches AS (
   SELECT from_addr AS address, block_number, hash FROM transactions

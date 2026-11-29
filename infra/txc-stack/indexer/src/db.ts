@@ -97,8 +97,7 @@ db.exec(`
 
 export function getMeta(key: string): string | null {
   const row = db.prepare("SELECT value FROM meta WHERE key = ?").get(key) as
-    | { value: string }
-    | undefined;
+    { value: string } | undefined;
   return row?.value ?? null;
 }
 export function setMeta(key: string, value: string): void {
@@ -112,7 +111,6 @@ export function getTipHeight(): number {
 
 export function getBlockHashAt(height: number): string | null {
   const row = db.prepare("SELECT hash FROM blocks WHERE height = ?").get(height) as
-    | { hash: string }
-    | undefined;
+    { hash: string } | undefined;
   return row?.hash ?? null;
 }

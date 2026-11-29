@@ -7,13 +7,16 @@
     "build": "tsc -p tsconfig.json"
   },
   "dependencies": {
-    "cbor-x": "^1.6.4",
-    "pg": "^8.13.1",
-    "solc": "^0.8.28"
+    "cbor-x": "^1.6.9",
+    "pg": "^8.23.1",
+    "solc": "^0.8.39"
   },
   "devDependencies": {
-    "@types/node": "^22.10.2",
-    "@types/pg": "^8.11.10",
-    "typescript": "^5.7.2"
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "typescript": "^5.9.3"
+  },
+  "overrides": {
+    "tmp": "^0.2.7"
   }
 }

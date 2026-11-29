@@ -210,8 +210,7 @@ async function toEsploraTx(tx: RpcTx, cache: Map<string, RpcTx>): Promise<unknow
 
 async function heightForHash(hash: string): Promise<number> {
   const stored = db.prepare("SELECT height FROM blocks WHERE hash = ?").get(hash) as
-    | { height: number }
-    | undefined;
+    { height: number } | undefined;
   return canonicalHeight(hash, stored?.height, (h) =>
     rpc<{ height: number }>("getblockheader", [h, true]),
   );

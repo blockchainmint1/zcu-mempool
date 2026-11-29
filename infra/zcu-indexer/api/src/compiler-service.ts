@@ -10,7 +10,7 @@ const reply = (res: http.ServerResponse, status: number, body: unknown) => {
   res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
   res.end(JSON.stringify(body));
 };
-http
+const server = http
   .createServer(async (req, res) => {
     const given = Buffer.from((req.headers.authorization ?? "").replace(/^Bearer /, ""));
     const expected = Buffer.from(token);
@@ -20,6 +20,7 @@ http
       return reply(res, 404, { error: "Not found" });
     if (!admission.acquire())
       return reply(res, 429, { error: "Verification is busy; retry shortly" });
+    req.setTimeout(10_000, () => req.destroy());
     let worker: Worker | undefined;
     try {
       const chunks: Buffer[] = [];
@@ -39,6 +40,7 @@ http
         input?: unknown;
       };
       if (
+        !body ||
         typeof body.version !== "string" ||
         !/^v\d+\.\d+\.\d+\+commit\.[0-9a-f]+$/.test(body.version) ||
         typeof body.input !== "string"
@@ -63,9 +65,9 @@ http
           clearTimeout(timer);
           reject(new Error("Compiler worker failed"));
         });
-        current.once("exit", (code) => {
+        current.once("exit", () => {
           clearTimeout(timer);
-          if (code !== 0) reject(new Error("Compiler worker stopped"));
+          reject(new Error("Compiler worker stopped before completing"));
         });
         res.once("close", () => {
           if (!res.writableEnded) {
@@ -91,3 +93,5 @@ http
     }
   })
   .listen(8081);
+server.requestTimeout = 15_000;
+server.headersTimeout = 10_000;

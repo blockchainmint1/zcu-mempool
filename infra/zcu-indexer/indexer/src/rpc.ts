@@ -137,6 +137,8 @@ export interface RawBlock {
 
 export interface RawReceipt {
   transactionHash: string;
+  blockHash: string;
+  blockNumber: string;
   status?: string;
   gasUsed: string;
   effectiveGasPrice?: string;

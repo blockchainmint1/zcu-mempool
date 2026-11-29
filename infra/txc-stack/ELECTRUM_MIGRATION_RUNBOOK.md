@@ -3,7 +3,7 @@
 Goal: the TXC Wallet app stops depending on `electrum1/2/3.texitcoin.org`
 (three m5.large boxes running a drifted ElectrumX fork) and instead talks to the
 Electrum shim that runs beside the indexer on `txc_mempool_api`
-(`i-09da90d763cd1df7e`, **98.85.45.100**).
+(identify the current instance by its name in the private AWS console).
 
 Everything below is copy/paste. Anything you must type yourself is written in
 `ALL_CAPS` and called out.
@@ -23,8 +23,8 @@ sync, no ElectrumX merges, one box instead of three.
 
 Two facts that shape the plan:
 
-1. **`mempool.texitcoin.org` is Cloudflare** (185.158.133.1) — frontend only.
-   **`api.mempool.texitcoin.org` is your EC2 box** (98.85.45.100). All Electrum
+1. **`mempool.texitcoin.org` is Cloudflare** (the frontend host) — frontend only.
+   **`api.mempool.texitcoin.org` is your EC2 box** (the API host). All Electrum
    work happens on the EC2 box.
 2. **Electrum DNS records must be grey-cloud (proxy OFF).** Cloudflare's proxy
    only carries HTTP; raw TLS needs Spectrum, which is enterprise-only.
@@ -46,8 +46,9 @@ You now have two directories on the box, and they are **not** the same thing:
 - `/opt/txc-stack` — the **live running stack** (`docker-compose.yml`, `.env`,
   `nginx/`, the indexer database). This is what Docker actually runs.
 
-So the pattern for every update is: `git pull` in the clone, then copy the
-changed files across into the live stack.
+Deploy a reviewed full commit hash using scripts/deploy.sh. It archives that
+revision and preserves live `.env` and `data/`; it never automatically pulls main.
+The manual migration below is historical, not the routine update procedure.
 
 ---
 
@@ -131,7 +132,7 @@ security group → **Edit inbound rules** → **Add rule**:
 - Source: `0.0.0.0/0`
 - Description: `electrum TLS`
 
-Save. (Port 50001 stays closed — it is container-internal only.)
+Save. Legacy wallet builds also require public TCP port 50001. Preserve the existing 443 SNI router for installed iOS clients.
 
 ---
 
@@ -141,10 +142,10 @@ In Cloudflare DNS for `texitcoin.org`, edit these records:
 
 | Name | Type | Content | Proxy |
 |---|---|---|---|
-| `electrum1` | A | `98.85.45.100` | **DNS only (grey cloud)** |
-| `electrum2` | A | `98.85.45.100` | **DNS only (grey cloud)** |
-| `electrum3` | A | `98.85.45.100` | **DNS only (grey cloud)** |
-| `electrum`  | A | `98.85.45.100` | **DNS only (grey cloud)** |
+| `electrum1` | A | the API host’s current Elastic IP | **DNS only (grey cloud)** |
+| `electrum2` | A | the API host’s current Elastic IP | **DNS only (grey cloud)** |
+| `electrum3` | A | the API host’s current Elastic IP | **DNS only (grey cloud)** |
+| `electrum`  | A | the API host’s current Elastic IP | **DNS only (grey cloud)** |
 
 Grey cloud is not optional. Orange cloud breaks the TLS handshake.
 
@@ -258,30 +259,13 @@ Do not proceed until a send succeeds.
 
 Only after step 7 passes, and **image them first**.
 
-```bash
-aws ec2 create-image --instance-id i-07b536febd8b8fd84 --name "electrumx-1-final-$(date +%Y%m%d)" --description "final image before retirement" --no-reboot
-aws ec2 create-image --instance-id i-025df3921ac7c391c --name "electrumx-2-final-$(date +%Y%m%d)" --description "final image before retirement" --no-reboot
-aws ec2 create-image --instance-id i-0dea407c4eb600c0b --name "electrumx-3-final-$(date +%Y%m%d)" --description "final image before retirement" --no-reboot
-```
+Use the AWS console rather than copying instance IDs from a public runbook:
 
-Wait until all three show `available`:
-
-```bash
-aws ec2 describe-images --owners self --query "Images[?starts_with(Name,'electrumx-')].[Name,State]" --output table
-```
-
-Then stop them (**stop, not terminate**) and leave them stopped for a week as
-your rollback:
-
-```bash
-aws ec2 stop-instances --instance-ids i-07b536febd8b8fd84 i-025df3921ac7c391c i-0dea407c4eb600c0b
-```
-
-Terminate after a clean week:
-
-```bash
-aws ec2 terminate-instances --instance-ids i-07b536febd8b8fd84 i-025df3921ac7c391c i-0dea407c4eb600c0b
-```
+1. In EC2 → Instances, identify each old ElectrumX instance by its current name.
+2. For each, choose Actions → Image and templates → Create image.
+3. Wait for each image to show **Available** under AMIs.
+4. Stop the verified old instances. Do not terminate yet.
+5. After a clean week and a real-wallet send test, terminate only those stopped instances.
 
 Three stopped m5.large instances cost only their EBS; three terminated ones cost
 nothing. The week of patience is worth more than the savings.

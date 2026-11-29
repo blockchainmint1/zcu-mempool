@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Copy, Globe, Radio } from "lucide-react";
 import { REST_GROUPS, WS_GROUPS, type EndpointGroup } from "@/lib/docs/api-spec";
+import { restCommand } from "@/lib/docs/commands";
 
 export const Route = createFileRoute("/docs")({
   head: () => ({
@@ -153,7 +154,7 @@ function EndpointRow({
   const fullUrl = kind === "rest" ? `${origin}${path}` : path;
   const curl =
     kind === "rest"
-      ? `curl -s ${method === "POST" ? "-X POST -H 'Content-Type: application/json' --data '{}' " : ""}'${fullUrl.replace(/:(\w+)/g, "<$1>")}'`
+      ? restCommand(origin, path, method === "POST" ? "POST" : "GET")
       : `curl -s -X POST -H 'Content-Type: application/json' --data '${path}' 'https://node-zcu.honest.money'`;
   return (
     <div className="surface-2 border border-border rounded-md overflow-hidden">

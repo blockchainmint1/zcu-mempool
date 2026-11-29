@@ -8,12 +8,13 @@
 
 ## Full audit remediation
 
-- [ ] H1/H2/L4/L7/M2: contiguous block ingestion, complete receipts, confirmed reorgs, address-count repair, and active-balance priority.
-- [ ] H3/L5: isolated bounded contract compilation and verification compatibility.
-- [ ] H4/M1/M6/M7/L8/L9: TEXITcoin request safeguards, cache, rollback, confirmation heights, RPC access, and fatal errors.
-- [ ] M3/M8/L1/L6: token aggregation, safe API parameters, error caching, transfer amounts, and health protection.
-- [ ] M4/M5/M9: certificate renewal, backups, and pinned deployments.
-- [ ] L2/L3/L10: documentation, route metadata, test scripts, CI, and lint cleanup.
-- [ ] Run regression tests and browser checks; commit changes.
+- [x] H1/H2/L4/L7/M2: contiguous block ingestion, complete receipts, confirmed reorgs, address-count repair, and active-balance priority.
+- [x] H3/L5: isolated bounded contract compilation and verification compatibility.
+- [x] H4/M1/M6/M7/L8/L9: TEXITcoin request safeguards, cache, rollback, confirmation heights, RPC access, and fatal errors.
+- [x] M3/M8/L1/L6: token aggregation, safe API parameters, error caching, transfer amounts, and health protection.
+- [x] M4/M5/M9: certificate renewal, backups, and pinned deployments.
+- [x] L2/L3/L10: documentation, route metadata, test scripts, CI, and lint cleanup.
+- [x] Run 34 regression tests, isolated compiler checks, browser checks, and dependency scans; commit changes directly to main.
 - [ ] Deploy and verify on the ZCU and TEXITcoin servers (requires server access).
-- [ ] Configure off-server backup destination and repository branch protection (requires owner settings).
+- [ ] Configure off-server backup destination and EBS snapshots (requires server role and approved destination).
+- [x] Keep main directly writable; do not introduce pull-request or approval barriers.

@@ -254,8 +254,7 @@ export function fullHistory(address: string): HistoryItem[] {
 
 export function confirmedBalance(address: string): number {
   const row = idx.prepare("SELECT balance FROM balances WHERE address = ?").get(address) as
-    | { balance: number }
-    | undefined;
+    { balance: number } | undefined;
   return row?.balance ?? 0;
 }
 

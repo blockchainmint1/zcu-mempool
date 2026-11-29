@@ -13,7 +13,8 @@ richlist need an index. That is what this box builds.
 |------------|-----------------------------------------------------------|
 | `postgres` | Stores blocks, transactions, logs and address rows        |
 | `indexer`  | Follows the chain tip, writes rows, handles reorgs        |
-| `api`      | Read-only JSON API the explorer calls (bearer-token auth) |
+| `api`      | History reads and matched-source verification records (bearer-token auth) |
+| `verifier` | Isolated, bounded Solidity compiler; not publicly exposed |
 | `nginx`    | TLS termination on `api.mempool.zerochill.com`             |
 
 Everything is Docker Compose with `restart: unless-stopped`, and Docker itself
@@ -93,15 +94,15 @@ so it cannot burn a Let's Encrypt rate limit on a typo.
 bash /opt/zcu-indexer/deploy.sh
 ```
 
-It builds the images, starts the stack, waits for the API to answer, then tails
-the indexer log. You should see the backfill run through the chain in seconds:
+It builds the images, starts the stack, waits for the API to answer, then prints
+recent indexer progress. Backfill duration depends on chain size and node health:
 
 ```
 indexed 0..49 (50 blocks, 0 txs, 0 logs) in 340ms  tip=26400 lag=26350
 indexed 50..99 ...
 ```
 
-Press `Ctrl-C` once `lag=0` — the indexer keeps running in the background.
+The script exits after reporting status; the indexer keeps running in the background.
 
 ### Step 6 — Connect the explorer
 
@@ -118,10 +119,12 @@ Then publish the app. Address history and the richlist go live immediately.
 
 ## Day-to-day
 
-**Deploy a code change** (after it's merged):
+**Deploy a code change** after reviewing the intended revision:
 
 ```bash
-sudo bash /opt/zcu-indexer/deploy.sh
+sudo -i
+git -C /opt/zcu-mempool pull --ff-only
+DEPLOY_COMMIT="$(git -C /opt/zcu-mempool rev-parse HEAD)" bash /opt/zcu-mempool/infra/zcu-indexer/deploy.sh
 ```
 
 **Check status:**
@@ -149,12 +152,14 @@ curl -s -H "Authorization: Bearer YOUR_TOKEN" \
 cd /opt/zcu-indexer && docker compose restart indexer
 ```
 
-**Re-index from scratch** (only if the index is corrupt — it rebuilds in
-seconds at current chain size):
+**Re-index from scratch** only after making and validating a backup; rebuilding
+can take time and leaves historical pages incomplete until caught up. Verified
+sources and token metadata must not be truncated:
 
 ```bash
 cd /opt/zcu-indexer
 docker compose stop indexer
+bash /opt/zcu-indexer/backup.sh
 docker compose exec -T postgres psql -U zcu -d zcu_index -c \
   "TRUNCATE blocks, logs, transactions, addresses; UPDATE index_state SET last_indexed_block = -1, last_indexed_hash = NULL;"
 docker compose start indexer
@@ -186,7 +191,9 @@ Pagination: `?page=1&pageSize=25` (max 100). Richlist uses
 blocks against the chain before extending. If a stored hash no longer matches,
 the indexer rolls back to the last agreeing height and re-indexes forward.
 `blocks` cascades to `transactions` and `logs`, so a rollback is a single
-`DELETE`.
+chain-data `DELETE`, followed by recomputing the affected address counts and dates.
+Null node replies never authorize rollback. A fork without a common ancestor
+in the configured window pauses for operator investigation rather than guessing.
 
 **Atomic checkpoints.** A batch's blocks, transactions, logs, address rows and
 the `index_state` checkpoint all land in one Postgres transaction. The
@@ -201,5 +208,35 @@ indexer re-reads them from the node on a rolling basis, oldest first.
 strings in JS, parsed with `BigInt`. `pg` is configured to hand back numerics
 as strings specifically to prevent silent precision loss.
 
-**The API cannot write.** It is a separate service with only `SELECT` queries.
-Even a leaked token cannot alter the index — worst case is rate-limited reads.
+**Verification is isolated.** Public read queries never compile Solidity. The
+API may store source/ABI only after bytecode verification; it cannot rewrite
+indexed chain rows through its HTTP handlers. Compiler jobs run in the separate
+resource-limited verifier with one admitted job and no queued backlog.
+
+## Audit deployment and maintenance
+
+Use the command block above on the **ZCU history/indexer box**, not `node-zcu`.
+It makes a database backup before the integrity migration, builds the verifier
+alongside the indexer/API, refreshes nginx and installs nightly backups and
+twice-daily certificate checks. Backfill repair can temporarily lag the tip.
+
+Main updates remain direct; the deploy script itself never pulls a moving
+branch. The explicit pull in the operator block is separate from the pinned
+archive deployment.
+
+Local backups are stored under `/opt/zcu-indexer/data/backups/`. Remote disaster
+recovery is **not configured** until an approved private `BACKUP_S3_URI` and
+instance IAM role are supplied. The script uses AWS CLI instance-role credentials,
+never a key stored in source. See [audit status](../AUDIT_REMEDIATION.md).
+
+After choosing a backup archive, restore only into a separate test database first:
+
+```bash
+sudo -i
+cd /opt/zcu-indexer
+docker compose exec -T postgres sh -c 'createdb -U "$POSTGRES_USER" zcu_restore_test'
+```
+
+Provide the chosen backup filename before running a restore; do not overwrite
+the live database. A successful test restore and verified source-record checks
+are required before calling remote disaster recovery complete.

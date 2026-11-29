@@ -79,8 +79,7 @@ const ingestBlock = db.transaction((block: RpcBlock) => {
     for (const vi of tx.vin) {
       if (!vi.txid || vi.vout === undefined) continue;
       const prev = getPrevOut.get(vi.txid, vi.vout) as
-        | { address: string | null; value: number }
-        | undefined;
+        { address: string | null; value: number } | undefined;
       markSpent.run(tx.txid, block.height, vi.txid, vi.vout);
       if (prev?.address) {
         insertAddrTx.run(prev.address, tx.txid, block.height);
@@ -191,8 +190,7 @@ async function refreshMempool(): Promise<void> {
     for (const vi of tx.vin) {
       if (!vi.txid || vi.vout === undefined) continue;
       const prev = getPrevOut.get(vi.txid, vi.vout) as
-        | { address: string | null; value: number }
-        | undefined;
+        { address: string | null; value: number } | undefined;
       if (prev?.address) {
         addrDelta.set(prev.address, (addrDelta.get(prev.address) ?? 0) - prev.value);
       }

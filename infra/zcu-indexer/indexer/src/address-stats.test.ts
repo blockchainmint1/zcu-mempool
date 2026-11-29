@@ -5,15 +5,14 @@ import {
   REBUILD_ADDRESS_STATS,
   DELETE_ORPHAN_ADDRESSES,
   AFFECTED_ADDRESSES,
+  UPSERT_ADDRESS,
 } from "./address-stats";
 
 test("rollback and re-index restore canonical counts and address dates", async () => {
   const db = new PGlite();
   try {
     await db.exec(
-      await readFile(new URL("../../postgres/init/001-schema.sql", import.meta.url), "utf8").catch(
-        () => readFile(new URL("../../../postgres/init/001-schema.sql", import.meta.url), "utf8"),
-      ),
+      await readFile(new URL("../../postgres/init/001-schema.sql", import.meta.url), "utf8"),
     );
     await db.exec(`INSERT INTO blocks (number,hash,parent_hash,timestamp,miner,difficulty,gas_used,gas_limit,size)
       VALUES (0,'h0','p',0,'miner',1,0,1,1),(1,'h1','h0',1,'miner',1,0,1,1);
@@ -51,6 +50,11 @@ test("rollback and re-index restore canonical counts and address dates", async (
         )
       ).rows[0]?.tx_count,
     ).toBe(1);
+    await db.exec("UPDATE addresses SET balance_updated_at = now() WHERE address='alice'");
+    await db.query(UPSERT_ADDRESS, ["alice", 1, 1, 1, false]);
+    expect(
+      (await db.query("SELECT balance_updated_at FROM addresses WHERE address='alice'")).rows,
+    ).toEqual([{ balance_updated_at: null }]);
   } finally {
     await db.close();
   }

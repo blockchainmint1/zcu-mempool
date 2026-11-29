@@ -4,6 +4,7 @@ import type { Client } from "./db.js";
 import { withTransaction, setIndexState } from "./db.js";
 import { contiguousBlocks, completeReceipts, transactionAddresses } from "./integrity.js";
 import { pool } from "./db.js";
+import { UPSERT_ADDRESS } from "./address-stats.js";
 import {
   getBlocks,
   getReceipts,
@@ -204,16 +205,13 @@ async function upsertAddresses(
   contractFlags: Map<string, boolean>,
 ): Promise<void> {
   for (const [address, t] of touched) {
-    await c.query(
-      `INSERT INTO addresses (address, first_seen_block, last_seen_block, tx_count, is_contract)
-       VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (address) DO UPDATE SET
-         first_seen_block = LEAST(addresses.first_seen_block, EXCLUDED.first_seen_block),
-         last_seen_block  = GREATEST(addresses.last_seen_block, EXCLUDED.last_seen_block),
-         tx_count         = addresses.tx_count + EXCLUDED.tx_count,
-         balance_updated_at = NULL`,
-      [address, t.firstBlock, t.lastBlock, t.txCount, contractFlags.get(address) ?? false],
-    );
+    await c.query(UPSERT_ADDRESS, [
+      address,
+      t.firstBlock,
+      t.lastBlock,
+      t.txCount,
+      contractFlags.get(address) ?? false,
+    ]);
   }
 }
 

@@ -27,6 +27,8 @@ export function completeReceipts(blocks: RawBlock[], receipts: (RawReceipt | nul
         );
       }
       if (
+        receipt.blockHash !== block.hash ||
+        receipt.blockNumber !== block.number ||
         tx.blockHash !== block.hash ||
         Number.parseInt(tx.blockNumber ?? "", 16) !== Number.parseInt(block.number, 16)
       ) {

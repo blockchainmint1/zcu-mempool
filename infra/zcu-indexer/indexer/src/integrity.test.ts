@@ -45,12 +45,15 @@ describe("index integrity", () => {
     expect(() => completeReceipts([b], [null])).toThrow("Missing or incomplete receipt");
     const r: RawReceipt = {
       transactionHash: "tx1",
+      blockHash: b.hash,
+      blockNumber: b.number,
       status: "0x1",
       gasUsed: "0x1",
       contractAddress: null,
       logs: [],
     };
     expect(completeReceipts([b], [r]).get("tx1")).toEqual(r);
+    expect(() => completeReceipts([b], [{ ...r, blockHash: "fork" }])).toThrow("changed blocks");
   });
   test("an unavailable or behind node never triggers rollback", () => {
     expect(reorgTarget([3, 2, 1], ["hash3", "hash2", "hash1"], [null, null, null])).toBeNull();
