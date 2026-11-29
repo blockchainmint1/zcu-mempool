@@ -1,5 +1,11 @@
 # Roadmap
 
+## TXC visual comparison
+
+- [x] Compare the current TXC dashboard, charts, block strips, and navigation.
+- [x] Align ZCU presentation while retaining accurate EVM gas information and outage behavior.
+- [x] Verify live desktop/mobile flows, run regression tests, and provide an auditor handoff with the commit ID.
+
 - [x] Compare the TXC historical block-time chart and ZCU data sources.
 - [x] Add indexed ZCU block-time history and explorer API access.
 - [x] Add the ZCU dashboard chart with average, target, fastest, and slowest times.

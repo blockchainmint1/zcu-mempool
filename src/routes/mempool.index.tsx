@@ -50,12 +50,12 @@ function toTx(p: ZcuPendingTx) {
 }
 
 function MempoolPage() {
-  const { mempool, chain } = useZcuFeed();
+  const { mempool, chain, status } = useZcuFeed();
 
   const txs = mempool?.txs ?? [];
   const totalGas = txs.reduce((s, t) => s + t.gas, 0);
   const prices = txs.map((t) => weiToGwei(t.gasPrice)).sort((a, b) => a - b);
-  const median = prices.length ? prices[Math.floor(prices.length / 2)]! : 0;
+  const median = prices[Math.floor(prices.length / 2)] ?? 0;
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
@@ -66,6 +66,16 @@ function MempoolPage() {
           holding the transaction back.
         </p>
       </header>
+
+      {status === "offline" && (
+        <p
+          role="status"
+          className="border-l-4 border-primary bg-surface-2 px-4 py-3 text-sm text-muted-foreground"
+        >
+          ZCU chain connection unavailable.
+          {mempool ? " Showing last-known txpool data." : " Live values are unavailable—not zero."}
+        </p>
+      )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <StatTile
@@ -103,7 +113,9 @@ function MempoolPage() {
         </h2>
         {txs.length === 0 ? (
           <div className="rounded-md surface-2 border border-border px-4 py-8 text-sm text-muted-foreground text-center">
-            Nothing waiting — the chain is caught up.
+            {mempool
+              ? "No pending transactions in the current pool."
+              : "Pending transaction data is unavailable."}
           </div>
         ) : (
           <div className="grid md:grid-cols-2 gap-2">

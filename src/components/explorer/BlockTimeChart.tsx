@@ -76,6 +76,7 @@ export function BlockTimeChart() {
               size="sm"
               variant={window === item.value ? "default" : "ghost"}
               onClick={() => setWindow(item.value)}
+              aria-pressed={window === item.value}
               className="h-7 rounded-sm px-3 font-mono text-[11px] uppercase"
             >
               {item.label}
@@ -103,6 +104,11 @@ export function BlockTimeChart() {
         />
       </div>
 
+      {query.isError && query.data && (
+        <p role="status" className="px-4 py-2 text-xs text-warning">
+          Connection unavailable · showing last-known block times.
+        </p>
+      )}
       {query.isLoading && (
         <div className="h-56 flex items-center justify-center text-xs text-muted-foreground">
           Measuring block intervals…

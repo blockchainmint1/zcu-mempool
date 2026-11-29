@@ -12,3 +12,4 @@
 - Deploy archived, pinned commits without automatic branch pulls, back up before integrity migrations, and install recurring renewal and backup jobs; live secrets and data must survive updates.
 - Keep audit regression tests runnable with Bun and exclude infrastructure tests from emitted container code; CI checks the explorer and each independent server package.
 - Keep the synced main branch directly writable and commit changes there without imposing pull-request approval barriers; preserve the owner's direct-update workflow.
+- Reuse the shared explorer BlockTile for gas bands and confirmed blocks; gas bands describe sampled demand, not predicted EVM block inclusion, so TXC-family presentation cannot imply unsupported mining estimates.

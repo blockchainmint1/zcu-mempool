@@ -147,6 +147,31 @@
 }
 
 @layer utilities {
+  .explorer-block-tile {
+    position: relative;
+    width: 8rem;
+    height: 8rem;
+    border-radius: var(--radius);
+    overflow: hidden;
+    border: 1px solid color-mix(in oklab, var(--tile-color), var(--border) 40%);
+    background: linear-gradient(180deg,
+      color-mix(in oklab, var(--tile-color) 85%, var(--surface)),
+      color-mix(in oklab, var(--tile-color) 55%, var(--surface)));
+    transition: transform 180ms ease, border-color 180ms ease;
+  }
+  .explorer-block-fill {
+    position: absolute;
+    inset: 0 0 auto;
+    height: calc(100% - var(--tile-fill));
+    background: color-mix(in oklab, var(--background) 65%, transparent);
+  }
+  a:hover .explorer-block-tile { transform: translateY(-3px); }
+  a:focus-visible .explorer-block-tile { outline: 2px solid var(--ring); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    .explorer-block-tile { transition: none; }
+    a:hover .explorer-block-tile { transform: none; }
+    .animate-pulse-dot { animation: none; }
+  }
   .font-display { font-family: var(--font-display); }
   .font-mono { font-family: var(--font-mono); }
   .shadow-card { box-shadow: var(--shadow-card); }

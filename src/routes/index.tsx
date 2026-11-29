@@ -15,8 +15,10 @@ import { ConfirmedBlocksStrip } from "@/components/explorer/ConfirmedBlocksStrip
 import { MempoolBlocksViz } from "@/components/explorer/MempoolBlocksViz";
 import { TxListRow } from "@/components/explorer/TxListRow";
 import { BlockTimeChart } from "@/components/explorer/BlockTimeChart";
+import { NetworkDifficultyChart } from "@/components/explorer/NetworkDifficultyChart";
+import { Activity, Clock, Zap } from "lucide-react";
 
-const TITLE = "ZCU Explorer — Zero Chill Units Block Explorer";
+const TITLE = "ZCU Mempool — Live Zero Chill Units Block Explorer";
 const DESC =
   "Live Zero Chill Units (ZCU) block explorer: blocks, transactions, txpool, gas prices, Scrypt merged-mining stats and accounts on chain 90031273.";
 
@@ -50,17 +52,32 @@ function Dashboard() {
   const pendingTxs = (mempool?.txs ?? []).slice(0, 8);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-10">
-      <section className="text-center space-y-4">
-        <h1 className="font-display text-3xl sm:text-4xl tracking-wide">
-          ZERO CHILL UNITS<span className="text-primary">.</span>EXPLORER
+    <div className="max-w-7xl mx-auto px-4 py-6 space-y-6">
+      <section className="py-4 sm:py-6">
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] text-muted-foreground">
+          <span
+            className={`size-2 rounded-full ${feed.status === "offline" ? "bg-destructive" : feed.status === "connecting" ? "bg-warning" : "bg-success animate-pulse-dot"}`}
+          />
+          <span>
+            {feed.status === "offline"
+              ? "Connection unavailable"
+              : feed.status === "connecting"
+                ? "Connecting…"
+                : "Live · polling"}
+          </span>
+          {chain && (
+            <span className="ml-2 text-foreground">tip {formatNumber(chain.tipHeight)}</span>
+          )}
+        </div>
+        <h1 className="mt-2 font-display text-4xl sm:text-5xl font-bold">
+          Zero Chill Units <span className="text-primary">mempool</span>
         </h1>
-        <p className="text-sm text-muted-foreground max-w-2xl mx-auto">
-          Real-time view of the {ZCU_NETWORK.networkName} — chain ID{" "}
-          <span className="font-mono text-foreground">{ZCU_NETWORK.chainId}</span>,{" "}
-          {ZCU_NETWORK.consensus}.
+        <p className="mt-3 text-sm text-muted-foreground">
+          {ZCU_NETWORK.networkName} · Scrypt merged mining · chain {ZCU_NETWORK.chainId}
         </p>
-        <SearchBar variant="hero" />
+        <div className="mt-5">
+          <SearchBar variant="hero" />
+        </div>
       </section>
 
       {feed.status === "offline" && (
@@ -75,11 +92,49 @@ function Dashboard() {
         </div>
       )}
 
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <NetworkDifficultyChart />
+      <BlockTimeChart />
+
+      <section className="grid min-w-0 lg:grid-cols-2 gap-6">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="flex items-center gap-2 font-display text-sm uppercase text-muted-foreground">
+              <Zap className="size-4 text-primary" /> Mempool · gas prices
+            </h2>
+            <Link to="/mempool" className="text-[11px] text-muted-foreground hover:text-primary">
+              {mempool ? `${formatNumber(mempool.pending)} pending →` : "View txpool →"}
+            </Link>
+          </div>
+          <MempoolBlocksViz mempool={mempool} />
+        </div>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 className="flex items-center gap-2 font-display text-sm uppercase text-muted-foreground">
+              <Activity className="size-4 text-accent" /> Recent confirmed blocks
+            </h2>
+            <Link to="/blocks" className="text-[11px] text-muted-foreground hover:text-primary">
+              View all →
+            </Link>
+          </div>
+          <ConfirmedBlocksStrip
+            blocks={blocks}
+            emptyLabel={
+              feed.status === "offline" ? "Block data is unavailable." : "Waiting for blocks…"
+            }
+          />
+        </div>
+      </section>
+
+      <section className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <StatTile
-          label="Block height"
+          label="Tip height"
           value={chain ? formatNumber(chain.tipHeight) : "—"}
           hint={latest ? timeAgo(latest.timestamp) : undefined}
+        />
+        <StatTile
+          label="Mempool size"
+          value={mempool ? `${formatNumber(mempool.pending)} tx` : "—"}
+          hint={mempool ? `${formatNumber(mempool.queued)} queued` : undefined}
         />
         <StatTile
           label="Gas price"
@@ -87,47 +142,21 @@ function Dashboard() {
           hint="node suggestion"
         />
         <StatTile
-          label="Txpool"
-          value={mempool ? formatNumber(mempool.pending) : "—"}
-          hint={mempool ? `${formatNumber(mempool.queued)} queued` : undefined}
+          label="Difficulty"
+          value={latest ? formatDifficulty(latest.difficulty) : "—"}
+          hint="Scrypt · merged mining"
         />
         <StatTile
           label="Hashrate"
           value={hashrate ? formatHashrate(hashrate) : "—"}
-          hint={avgBlockTime ? `${avgBlockTime.toFixed(1)}s block time` : undefined}
+          hint={avgBlockTime ? `${avgBlockTime.toFixed(1)}s block time · estimated` : undefined}
         />
-      </section>
-
-      <BlockTimeChart />
-
-      <section className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-            Txpool by gas price
-          </h2>
-          <Link to="/mempool" className="text-xs text-primary hover:underline">
-            View txpool →
-          </Link>
-        </div>
-        <MempoolBlocksViz mempool={mempool} />
-      </section>
-
-      <section className="space-y-3">
-        <div className="flex items-baseline justify-between">
-          <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-            Latest blocks
-          </h2>
-          <Link to="/blocks" className="text-xs text-primary hover:underline">
-            All blocks →
-          </Link>
-        </div>
-        <ConfirmedBlocksStrip blocks={blocks} />
       </section>
 
       <section className="grid lg:grid-cols-2 gap-6">
         <div className="space-y-3">
-          <h2 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-            Pending transactions
+          <h2 className="flex items-center gap-2 font-display text-sm uppercase text-muted-foreground">
+            <Clock className="size-4 text-accent" /> Pending transactions
           </h2>
           {pendingTxs.length === 0 ? (
             <div className="rounded-md surface-2 border border-border px-4 py-8 text-sm text-muted-foreground text-center">
@@ -181,7 +210,7 @@ function Dashboard() {
               ["Peers", chain ? String(chain.peerCount) : "—"],
               ["Syncing", chain ? (chain.syncing ? "yes" : "no") : "—"],
             ].map(([k, v]) => (
-              <div key={k} className="flex justify-between gap-4 px-3 py-2">
+              <div key={k} className="flex justify-between gap-4 px-3 py-2 min-w-0">
                 <span className="text-muted-foreground">{k}</span>
                 <span className="text-foreground text-right break-all">{v}</span>
               </div>

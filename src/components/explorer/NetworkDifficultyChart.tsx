@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import {
   AreaChart,
@@ -31,7 +32,7 @@ export function NetworkDifficultyChart() {
     queryFn: () => zcu.hashrate(sample),
     refetchInterval: 60_000,
     staleTime: 30_000,
-    retry: 2,
+    retry: false,
   });
 
   const data = q.data?.series ?? [];
@@ -42,7 +43,7 @@ export function NetworkDifficultyChart() {
     <div className="rounded-md surface-2 border border-border p-4">
       <div className="flex items-baseline justify-between mb-3 gap-3 flex-wrap">
         <h3 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
-          Network hashrate
+          Network difficulty
         </h3>
         <div className="flex items-baseline gap-4 font-mono text-xs">
           {q.data && (
@@ -65,28 +66,33 @@ export function NetworkDifficultyChart() {
         </div>
       </div>
 
-      <div className="mb-3 inline-flex rounded-sm border border-border bg-surface-1 p-0.5 font-mono text-[11px]">
+      <div className="mb-3 inline-flex max-w-full flex-wrap rounded-sm border border-border bg-surface p-0.5 font-mono text-[11px]">
         {SAMPLES.map((w) => (
-          <button
+          <Button
             key={w.value}
+            type="button"
+            size="sm"
+            variant={sample === w.value ? "default" : "ghost"}
+            aria-pressed={sample === w.value}
             onClick={() => setSample(w.value)}
-            className={`px-2.5 py-1 rounded-sm transition-colors ${
-              sample === w.value
-                ? "bg-primary text-primary-foreground"
-                : "text-muted-foreground hover:text-foreground"
-            }`}
+            className="h-7 rounded-sm px-2.5 font-mono text-[11px]"
           >
             {w.label}
-          </button>
+          </Button>
         ))}
       </div>
 
+      {q.isError && q.data && (
+        <p role="status" className="mb-2 text-xs text-warning">
+          Connection unavailable · showing last-known measurements.
+        </p>
+      )}
       <div className="h-64">
         {q.isLoading ? (
           <div className="h-full grid place-items-center text-xs text-muted-foreground">
             Loading chain headers…
           </div>
-        ) : q.isError ? (
+        ) : q.isError && !q.data ? (
           <div className="h-full grid place-items-center text-xs text-destructive font-mono">
             Could not reach the node.
           </div>

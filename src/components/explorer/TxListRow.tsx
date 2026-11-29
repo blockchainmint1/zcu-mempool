@@ -36,7 +36,7 @@ export function TxListRow({ tx }: { tx: ZcuTx }) {
       </div>
       <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground font-mono gap-3">
         <span className="truncate">
-          {shortAddr(tx.from)} → {isCreation ? "contract creation" : shortAddr(tx.to!)}
+          {shortAddr(tx.from)} → {tx.to === null ? "contract creation" : shortAddr(tx.to)}
           {" · "}
           {formatGwei(tx.gasPrice)}
         </span>

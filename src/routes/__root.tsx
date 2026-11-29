@@ -10,6 +10,7 @@ import {
 
 import appCss from "../styles.css?url";
 import { SearchBar } from "@/components/explorer/SearchBar";
+import { Button } from "@/components/ui/button";
 
 function NotFoundComponent() {
   return (
@@ -48,7 +49,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
           {import.meta.env.DEV ? message : "Something went wrong. Please try again."}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <button
+          <Button
             onClick={() => {
               router.invalidate();
               reset();
@@ -56,7 +57,7 @@ function ErrorComponent({ error, reset }: { error: unknown; reset: () => void })
             className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"
           >
             Retry
-          </button>
+          </Button>
           <a
             href="/"
             className="inline-flex items-center justify-center rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-surface-2"
@@ -129,16 +130,19 @@ function RootShell({ children }: { children: React.ReactNode }) {
 function Header() {
   return (
     <header className="border-b border-border surface/80 backdrop-blur sticky top-0 z-30">
-      <div className="max-w-7xl mx-auto px-4 py-3 flex items-center gap-4">
+      <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-3">
         <Link to="/" className="flex items-center gap-2 flex-shrink-0">
           <div className="size-7 rounded-sm bg-primary flex items-center justify-center font-display font-bold text-primary-foreground shadow-glow-red">
             Z
           </div>
-          <div className="font-display tracking-wide text-base hidden sm:block">
+          <div className="font-display text-sm sm:text-base">
             ZCU<span className="text-primary">.</span>EXPLORER
           </div>
         </Link>
-        <nav className="hidden md:flex items-center gap-1 text-sm font-medium">
+        <nav
+          aria-label="Main navigation"
+          className="order-3 lg:order-none w-full lg:w-auto flex items-center gap-1 overflow-x-auto text-xs lg:text-sm font-medium"
+        >
           {[
             { to: "/", label: "Dashboard" },
             { to: "/mempool", label: "Txpool" },
@@ -154,14 +158,16 @@ function Header() {
               key={l.to}
               to={l.to}
               activeOptions={{ exact: l.to === "/" }}
-              className="px-3 py-1.5 rounded-sm text-muted-foreground hover:text-foreground hover:surface-2 transition-colors"
-              activeProps={{ className: "px-3 py-1.5 rounded-sm text-foreground bg-surface-2" }}
+              className="shrink-0 px-2 lg:px-3 py-1.5 rounded-sm text-muted-foreground hover:text-foreground hover:surface-2 transition-colors"
+              activeProps={{
+                className: "shrink-0 px-2 lg:px-3 py-1.5 rounded-sm text-foreground bg-surface-2",
+              }}
             >
               {l.label}
             </Link>
           ))}
         </nav>
-        <div className="flex-1 flex justify-end items-center gap-2">
+        <div className="min-w-0 flex-1 flex justify-end items-center gap-2">
           <SearchBar variant="header" />
         </div>
       </div>
@@ -176,8 +182,7 @@ function Footer() {
         <div>
           <div className="font-display tracking-wide mb-2">ZCU.EXPLORER</div>
           <div className="text-xs text-muted-foreground">
-            Live block explorer for the Zero Chill Units chain. Reads a self-hosted geth node over
-            JSON-RPC — independent infrastructure, no third-party indexer required.
+            Live blocks, transactions, tokens and accounts on the Zero Chill Units chain.
           </div>
         </div>
         <div>

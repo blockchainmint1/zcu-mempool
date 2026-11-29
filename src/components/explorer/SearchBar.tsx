@@ -3,6 +3,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Search } from "lucide-react";
 import { classifySearch, normalizeHex } from "@/lib/zcu/format";
 import { zcu } from "@/lib/zcu/api";
+import { Button } from "@/components/ui/button";
 
 interface Props {
   variant?: "header" | "hero";
@@ -53,7 +54,7 @@ export function SearchBar({ variant = "header", autoFocus = false }: Props) {
 
   const isHero = variant === "hero";
   return (
-    <form onSubmit={handle} className={isHero ? "w-full max-w-3xl mx-auto" : "w-full max-w-xl"}>
+    <form onSubmit={handle} className={isHero ? "w-full max-w-3xl" : "w-full max-w-xl"}>
       <div className="relative">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
         <input
@@ -63,25 +64,28 @@ export function SearchBar({ variant = "header", autoFocus = false }: Props) {
             setValue(e.target.value);
             setErr(null);
           }}
-          placeholder="Search block height, block/tx hash, or 0x… address"
+          placeholder="Block, transaction or address"
           className={
             isHero
-              ? "w-full pl-10 pr-28 py-3.5 rounded-md surface-2 border border-border focus:border-primary focus:outline-none font-mono text-sm"
-              : "w-full pl-9 pr-24 py-2 rounded-md surface-2 border border-border focus:border-primary focus:outline-none font-mono text-xs"
+              ? "w-full pl-10 pr-14 py-3.5 rounded-md surface-2 border border-border focus:border-primary focus:outline-none font-mono text-xs sm:text-sm"
+              : "w-full pl-9 pr-12 py-2 rounded-md surface-2 border border-border focus:border-primary focus:outline-none font-mono text-xs"
           }
           aria-label="Search the chain"
         />
-        <button
+        <Button
           type="submit"
+          size="icon"
           disabled={busy || !value}
+          aria-label={busy ? "Searching" : "Search"}
+          title="Search"
           className={
             isHero
-              ? "absolute right-2 top-1/2 -translate-y-1/2 px-4 py-2 rounded-sm bg-primary text-primary-foreground text-sm font-semibold disabled:opacity-50"
-              : "absolute right-1.5 top-1/2 -translate-y-1/2 px-3 py-1 rounded-sm bg-primary text-primary-foreground text-xs font-semibold disabled:opacity-50"
+              ? "absolute right-2 top-1/2 -translate-y-1/2 rounded-sm"
+              : "absolute right-1.5 top-1/2 -translate-y-1/2 size-7 rounded-sm"
           }
         >
-          {busy ? "…" : "Search"}
-        </button>
+          {busy ? "…" : <Search />}
+        </Button>
       </div>
       {err && <div className="mt-2 text-xs text-destructive font-mono">{err}</div>}
     </form>
