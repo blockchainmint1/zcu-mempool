@@ -1,5 +1,12 @@
 # Roadmap
 
+## Address balance chart
+
+- [x] Add a TXC-family chart of exact, fork-safe recent ZCU account balances, including rewards.
+- [x] Label the available dates honestly; do not reconstruct balances from incomplete transaction history.
+- [x] Verify the real account on desktop/mobile, run regressions, and deliver the auditor handoff.
+- [ ] Long-term balance history (blocked by pruned node state and no indexed balance snapshots; requires separate server preparation and deployment).
+
 ## Confirmed audit follow-ups
 
 - [x] R1: separate compiler upload timeout from the 60-second worker deadline; add HTTP regression coverage.

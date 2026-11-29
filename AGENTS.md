@@ -16,3 +16,4 @@
 - Keep the synced main branch directly writable and commit changes there without imposing pull-request approval barriers; preserve the owner's direct-update workflow.
 - Reuse the shared explorer BlockTile for gas bands and confirmed blocks; gas bands describe sampled demand, not predicted EVM block inclusion, so TXC-family presentation cannot imply unsupported mining estimates.
 - Expose history checkpoint lag separately from node health and tag analytics responses with their actual source/window; bounded fallback samples cannot claim historical coverage.
+- Chart recent account balances from canonical hash-pinned node state, never reconstruct from transaction pages; rewards, internal transfers and fees make incomplete histories misleading. Bound to 32 samples and a shared request deadline, and keep pruned long-term history explicitly unavailable.

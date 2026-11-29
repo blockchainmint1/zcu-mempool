@@ -12,13 +12,14 @@ import {
   timeAgo,
 } from "@/lib/zcu/format";
 import { StatTile } from "@/components/explorer/StatTile";
+import { BalanceHistoryChart } from "@/components/explorer/BalanceHistoryChart";
 import { Button } from "@/components/ui/button";
 import type { ZcuAddressTx, ZcuTokenTransfer } from "@/lib/zcu/types";
 
 export const Route = createFileRoute("/address/$addr")({
   head: ({ params }) => {
     const title = `Address ${params.addr.slice(0, 12)} — ZCU Explorer`;
-    const desc = `Zero Chill Units account ${params.addr}: ZCU balance, transaction history, token transfers and contract details.`;
+    const desc = `Zero Chill Units account ${params.addr}: ZCU balance, recent balance chart, transaction history, token transfers and contract details.`;
     return {
       meta: [
         { title },
@@ -391,7 +392,14 @@ function AddressPage() {
       )}
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile label="Balance" value={a ? formatZcu(a.balance, " ZCU", 8) : "—"} />
+        <StatTile
+          label="Balance"
+          value={
+            <span className="block break-all text-lg md:text-2xl">
+              {a ? formatZcu(a.balance, " ZCU", 8) : "—"}
+            </span>
+          }
+        />
         <StatTile
           label="Transactions sent"
           value={a ? formatNumber(a.nonce) : "—"}
@@ -408,6 +416,8 @@ function AddressPage() {
           hint={a?.isContract ? `${formatBytes(a.codeSize)} of code` : "externally owned"}
         />
       </div>
+
+      <BalanceHistoryChart key={addr.toLowerCase()} address={addr} />
 
       {a?.isContract && <ContractPanel addr={addr} />}
 

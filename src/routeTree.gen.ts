@@ -43,6 +43,7 @@ import { Route as ApiV1MiningMinersRouteImport } from './routes/api/v1/mining.mi
 import { Route as ApiV1TokenAddrRouteImport } from './routes/api/v1/token.$addr'
 import { Route as ApiV1TokensIndexRouteImport } from './routes/api/v1/tokens.index'
 import { Route as ApiV1TxHashRouteImport } from './routes/api/v1/tx.$hash'
+import { Route as ApiV1AddressAddrBalanceHistoryRouteImport } from './routes/api/v1/address.$addr.balance-history'
 import { Route as ApiV1AddressAddrTokensRouteImport } from './routes/api/v1/address.$addr.tokens'
 import { Route as ApiV1BlockIdTxsRouteImport } from './routes/api/v1/block.$id.txs'
 import { Route as ApiV1BlocksTipHeightRouteImport } from './routes/api/v1/blocks.tip.height'
@@ -217,6 +218,12 @@ const ApiV1TxHashRoute = ApiV1TxHashRouteImport.update({
   path: '/api/v1/tx/$hash',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1AddressAddrBalanceHistoryRoute =
+  ApiV1AddressAddrBalanceHistoryRouteImport.update({
+    id: '/balance-history',
+    path: '/balance-history',
+    getParentRoute: () => ApiV1AddressAddrRoute,
+  } as any)
 const ApiV1AddressAddrTokensRoute = ApiV1AddressAddrTokensRouteImport.update({
   id: '/tokens',
   path: '/tokens',
@@ -268,6 +275,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/blocks/': typeof ApiV1BlocksIndexRoute
   '/api/v1/mempool/': typeof ApiV1MempoolIndexRoute
   '/api/v1/tokens/': typeof ApiV1TokensIndexRoute
+  '/api/v1/address/$addr/balance-history': typeof ApiV1AddressAddrBalanceHistoryRoute
   '/api/v1/address/$addr/tokens': typeof ApiV1AddressAddrTokensRoute
   '/api/v1/block/$id/txs': typeof ApiV1BlockIdTxsRoute
   '/api/v1/blocks/tip/height': typeof ApiV1BlocksTipHeightRoute
@@ -306,6 +314,7 @@ export interface FileRoutesByTo {
   '/api/v1/blocks': typeof ApiV1BlocksIndexRoute
   '/api/v1/mempool': typeof ApiV1MempoolIndexRoute
   '/api/v1/tokens': typeof ApiV1TokensIndexRoute
+  '/api/v1/address/$addr/balance-history': typeof ApiV1AddressAddrBalanceHistoryRoute
   '/api/v1/address/$addr/tokens': typeof ApiV1AddressAddrTokensRoute
   '/api/v1/block/$id/txs': typeof ApiV1BlockIdTxsRoute
   '/api/v1/blocks/tip/height': typeof ApiV1BlocksTipHeightRoute
@@ -346,6 +355,7 @@ export interface FileRoutesById {
   '/api/v1/blocks/': typeof ApiV1BlocksIndexRoute
   '/api/v1/mempool/': typeof ApiV1MempoolIndexRoute
   '/api/v1/tokens/': typeof ApiV1TokensIndexRoute
+  '/api/v1/address/$addr/balance-history': typeof ApiV1AddressAddrBalanceHistoryRoute
   '/api/v1/address/$addr/tokens': typeof ApiV1AddressAddrTokensRoute
   '/api/v1/block/$id/txs': typeof ApiV1BlockIdTxsRoute
   '/api/v1/blocks/tip/height': typeof ApiV1BlocksTipHeightRoute
@@ -387,6 +397,7 @@ export interface FileRouteTypes {
     | '/api/v1/blocks/'
     | '/api/v1/mempool/'
     | '/api/v1/tokens/'
+    | '/api/v1/address/$addr/balance-history'
     | '/api/v1/address/$addr/tokens'
     | '/api/v1/block/$id/txs'
     | '/api/v1/blocks/tip/height'
@@ -425,6 +436,7 @@ export interface FileRouteTypes {
     | '/api/v1/blocks'
     | '/api/v1/mempool'
     | '/api/v1/tokens'
+    | '/api/v1/address/$addr/balance-history'
     | '/api/v1/address/$addr/tokens'
     | '/api/v1/block/$id/txs'
     | '/api/v1/blocks/tip/height'
@@ -464,6 +476,7 @@ export interface FileRouteTypes {
     | '/api/v1/blocks/'
     | '/api/v1/mempool/'
     | '/api/v1/tokens/'
+    | '/api/v1/address/$addr/balance-history'
     | '/api/v1/address/$addr/tokens'
     | '/api/v1/block/$id/txs'
     | '/api/v1/blocks/tip/height'
@@ -746,6 +759,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiV1TxHashRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/address/$addr/balance-history': {
+      id: '/api/v1/address/$addr/balance-history'
+      path: '/balance-history'
+      fullPath: '/api/v1/address/$addr/balance-history'
+      preLoaderRoute: typeof ApiV1AddressAddrBalanceHistoryRouteImport
+      parentRoute: typeof ApiV1AddressAddrRoute
+    }
     '/api/v1/address/$addr/tokens': {
       id: '/api/v1/address/$addr/tokens'
       path: '/tokens'
@@ -782,10 +802,12 @@ const MempoolRouteWithChildren =
   MempoolRoute._addFileChildren(MempoolRouteChildren)
 
 interface ApiV1AddressAddrRouteChildren {
+  ApiV1AddressAddrBalanceHistoryRoute: typeof ApiV1AddressAddrBalanceHistoryRoute
   ApiV1AddressAddrTokensRoute: typeof ApiV1AddressAddrTokensRoute
 }
 
 const ApiV1AddressAddrRouteChildren: ApiV1AddressAddrRouteChildren = {
+  ApiV1AddressAddrBalanceHistoryRoute: ApiV1AddressAddrBalanceHistoryRoute,
   ApiV1AddressAddrTokensRoute: ApiV1AddressAddrTokensRoute,
 }
 

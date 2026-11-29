@@ -82,6 +82,12 @@ export const REST_GROUPS: EndpointGroup[] = [
         summary:
           "Indexed token transfers, including token decimals and symbol when known. ERC-20 values remain decimal base-unit strings; ERC-721 entries carry tokenId.",
       },
+      {
+        method: "GET",
+        path: "/api/v1/address/:addr/balance-history?blocks=128",
+        summary:
+          "Exact recent account balances, including rewards and fees. blocks accepts 32 or 128 only; at most 32 samples. Values are decimal wei strings pinned to canonical block hashes. source=live-node and window=recent-blocks; not full historical coverage. Missing samples are explicit, and unavailable data returns a non-cacheable 503.",
+      },
     ],
   },
   {

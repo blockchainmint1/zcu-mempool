@@ -35,12 +35,14 @@ interface RpcEnvelope<T> {
   error?: { code: number; message: string };
 }
 
-async function post(body: string): Promise<unknown> {
+async function post(body: string, signal?: AbortSignal): Promise<unknown> {
   const res = await fetch(rpcUrl(), {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body,
-    signal: AbortSignal.timeout(timeoutMs()),
+    signal: signal
+      ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs())])
+      : AbortSignal.timeout(timeoutMs()),
   });
 
   const raw = await res.text();
@@ -56,9 +58,13 @@ async function post(body: string): Promise<unknown> {
 }
 
 /** Single JSON-RPC call. */
-export async function rpc<T = unknown>(method: string, params: unknown[] = []): Promise<T> {
+export async function rpc<T = unknown>(
+  method: string,
+  params: unknown[] = [],
+  signal?: AbortSignal,
+): Promise<T> {
   const body = JSON.stringify({ jsonrpc: "2.0", id: 1, method, params });
-  const parsed = (await post(body)) as RpcEnvelope<T>;
+  const parsed = (await post(body, signal)) as RpcEnvelope<T>;
   if (parsed.error) throw new RpcError(parsed.error.code, parsed.error.message);
   return parsed.result as T;
 }
@@ -73,6 +79,7 @@ export async function rpc<T = unknown>(method: string, params: unknown[] = []): 
  */
 export async function rpcBatch<T = unknown>(
   calls: Array<{ method: string; params?: unknown[] }>,
+  signal?: AbortSignal,
 ): Promise<Array<T | null>> {
   if (calls.length === 0) return [];
   const body = JSON.stringify(
@@ -83,7 +90,7 @@ export async function rpcBatch<T = unknown>(
       params: c.params ?? [],
     })),
   );
-  const parsed = (await post(body)) as RpcEnvelope<T>[] | RpcEnvelope<T>;
+  const parsed = (await post(body, signal)) as RpcEnvelope<T>[] | RpcEnvelope<T>;
 
   // A batch that fails wholesale (auth, bad gateway JSON) comes back as a
   // single envelope rather than an array.
