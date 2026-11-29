@@ -2,6 +2,7 @@
 // Spec: https://github.com/Blockstream/esplora/blob/master/API.md
 
 import Fastify from "fastify";
+import { canonicalHeight } from "./chain-integrity.js";
 import { db, getTipHeight } from "./db.js";
 import {
   getBlockCount,
@@ -29,10 +30,8 @@ const app = Fastify({ logger: false });
 app.addContentTypeParser("text/plain", { parseAs: "string" }, (_req, body, done) =>
   done(null, body),
 );
-app.addContentTypeParser(
-  "application/octet-stream",
-  { parseAs: "string" },
-  (_req, body, done) => done(null, body),
+app.addContentTypeParser("application/octet-stream", { parseAs: "string" }, (_req, body, done) =>
+  done(null, body),
 );
 
 // CORS — addresses are read-only and behind nginx anyway, but allow direct.
@@ -106,9 +105,8 @@ function mempoolStats(address: string): AddressStats {
 // doesn't fan out into hundreds of duplicate calls.
 
 async function toEsploraTx(tx: RpcTx, cache: Map<string, RpcTx>): Promise<unknown> {
-  const tipHeight = getTipHeight();
   const confirmed = !!tx.blockhash;
-  const blockHeight = confirmed && tx.confirmations ? tipHeight - tx.confirmations + 1 : undefined;
+  const blockHeight = tx.blockhash ? await heightForHash(tx.blockhash) : undefined;
 
   let totalIn = 0;
   const vin = await Promise.all(
@@ -210,6 +208,15 @@ async function toEsploraTx(tx: RpcTx, cache: Map<string, RpcTx>): Promise<unknow
   };
 }
 
+async function heightForHash(hash: string): Promise<number> {
+  const stored = db.prepare("SELECT height FROM blocks WHERE hash = ?").get(hash) as
+    | { height: number }
+    | undefined;
+  return canonicalHeight(hash, stored?.height, (h) =>
+    rpc<{ height: number }>("getblockheader", [h, true]),
+  );
+}
+
 // ---------- routes ----------
 
 app.get("/health", async () => ({
@@ -226,8 +233,12 @@ app.post("/tx", async (req, reply) => {
   const body = req.body as unknown;
   let hex: string | undefined;
   if (typeof body === "string") hex = body.trim();
-  else if (body && typeof body === "object" && typeof (body as { hex?: unknown }).hex === "string") {
-    hex = ((body as { hex: string }).hex).trim();
+  else if (
+    body &&
+    typeof body === "object" &&
+    typeof (body as { hex?: unknown }).hex === "string"
+  ) {
+    hex = (body as { hex: string }).hex.trim();
   }
   if (!hex) return reply.code(400).type("text/plain").send("missing raw tx hex in body");
   if (!/^[0-9a-fA-F]+$/.test(hex) || hex.length % 2 !== 0) {
@@ -237,7 +248,7 @@ app.post("/tx", async (req, reply) => {
     const txid = await rpc<string>("sendrawtransaction", [hex]);
     return reply.type("text/plain").send(txid);
   } catch (e) {
-    const msg = e instanceof RpcError ? e.message : (e as Error).message ?? "broadcast failed";
+    const msg = e instanceof RpcError ? e.message : ((e as Error).message ?? "broadcast failed");
     return reply.code(400).type("text/plain").send(msg);
   }
 });
@@ -251,7 +262,7 @@ app.get<{ Params: { txid: string } }>("/tx/:txid/hex", async ({ params }, reply)
     const tx = await getRawTx(params.txid);
     return reply.type("text/plain").send(tx.hex);
   } catch (e) {
-    const msg = e instanceof RpcError ? e.message : (e as Error).message ?? "not found";
+    const msg = e instanceof RpcError ? e.message : ((e as Error).message ?? "not found");
     return reply.code(404).type("text/plain").send(msg);
   }
 });
@@ -300,7 +311,6 @@ function computeRichlist(limit: number): RichlistSnapshot {
     entries: rows,
   };
 }
-
 
 app.get<{ Querystring: { limit?: string } }>("/address/_richlist", async ({ query }, reply) => {
   const requested = Math.max(1, Math.min(RICHLIST_MAX, Number(query.limit ?? 100) || 100));
@@ -506,7 +516,11 @@ app.get<{ Params: { addr: string } }>("/address/:addr/txs/mempool", async ({ par
   return out;
 });
 
-async function listConfirmed(address: string, lastSeen: string | undefined, includeMempool: boolean) {
+async function listConfirmed(
+  address: string,
+  lastSeen: string | undefined,
+  includeMempool: boolean,
+) {
   // Pagination — Esplora pages by the last-seen txid's (height, txid).
   let beforeHeight = Number.MAX_SAFE_INTEGER;
   let beforeTxid = "z".repeat(64); // sorts after any hex txid
@@ -614,7 +628,8 @@ async function listBlocks(start: number | undefined, reply: import("fastify").Fa
 // GET /block-height/:height — returns the block hash for a height (text/plain)
 app.get<{ Params: { height: string } }>("/block-height/:height", async ({ params }, reply) => {
   const h = Number(params.height);
-  if (!Number.isInteger(h) || h < 0) return reply.code(400).type("text/plain").send("invalid height");
+  if (!Number.isInteger(h) || h < 0)
+    return reply.code(400).type("text/plain").send("invalid height");
   try {
     const hash = await getBlockHash(h);
     return reply.type("text/plain").send(hash);
@@ -685,11 +700,10 @@ app.get<{ Params: { txid: string } }>("/tx/:txid/status", async ({ params }, rep
   if (!/^[0-9a-fA-F]{64}$/.test(params.txid)) return reply.code(400).send("invalid txid");
   try {
     const tx = await getRawTx(params.txid);
-    const tip = getTipHeight();
     if (tx.blockhash && tx.confirmations) {
       return reply.send({
         confirmed: true,
-        block_height: tip - tx.confirmations + 1,
+        block_height: await heightForHash(tx.blockhash),
         block_hash: tx.blockhash,
         block_time: tx.blocktime,
       });
@@ -841,9 +855,7 @@ app.get("/fee-estimates", async (_req, reply) => {
   try {
     const info = await getMempoolInfo().catch(() => null);
     const floor =
-      feerateTxcKvbToSatVb(
-        Math.max(info?.mempoolminfee ?? 0, info?.minrelaytxfee ?? 0),
-      ) ?? 1;
+      feerateTxcKvbToSatVb(Math.max(info?.mempoolminfee ?? 0, info?.minrelaytxfee ?? 0)) ?? 1;
     const out: Record<string, number> = {};
     for (const t of FEE_TARGETS) {
       let rate: number | null = null;
@@ -867,7 +879,6 @@ app.get("/fee-estimates", async (_req, reply) => {
     return reply.send(Object.fromEntries(FEE_TARGETS.map((t) => [String(t), flat])));
   }
 });
-
 
 export async function startHttp(): Promise<void> {
   await app.listen({ host: "0.0.0.0", port: PORT });

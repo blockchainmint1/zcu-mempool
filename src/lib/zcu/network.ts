@@ -13,8 +13,7 @@ export const ZCU_NETWORK = {
   networkName: "Zero Chill Units Mainnet",
   chainId: 90031273,
   chainIdHex: "0x55d4529",
-  genesisHash:
-    "0x5955f084185288486e2917322958294b47e4a94156f4d02bbb918dfdadcd515a",
+  genesisHash: "0x5955f084185288486e2917322958294b47e4a94156f4d02bbb918dfdadcd515a",
   client: "Geth v1.10.26-stable",
   consensus: "Scrypt PoW + AuxPoW merged mining",
   decimals: 18,

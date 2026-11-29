@@ -1,3 +1,4 @@
+import { intParam } from "@/lib/api/params";
 import { createFileRoute } from "@tanstack/react-router";
 import { optionsHandler, jsonResponse, errorResponse } from "@/lib/api/cors";
 import { getRichlist, indexerConfigured } from "@/lib/zcu/indexer";
@@ -12,11 +13,8 @@ export const Route = createFileRoute("/api/v1/richlist")({
         }
 
         const url = new URL(request.url);
-        const limit = Math.min(
-          500,
-          Math.max(1, Number(url.searchParams.get("limit") ?? 100) || 100),
-        );
-        const offset = Math.max(0, Number(url.searchParams.get("offset") ?? 0) || 0);
+        const limit = intParam(url.searchParams.get("limit"), 100, 1, 500);
+        const offset = intParam(url.searchParams.get("offset"), 0, 0, 1_000_000);
 
         const data = await getRichlist(limit, offset);
         if (!data) return errorResponse("Indexer unavailable", 503);

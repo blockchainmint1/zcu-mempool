@@ -100,7 +100,9 @@ export function scripthashToAddress(scripthash: string): string | null {
  * table by `rowid`, which is always the b-tree primary key: every chunk is a
  * bounded index range read, and we yield to the event loop between chunks.
  */
-map.exec(`CREATE TABLE IF NOT EXISTS watermarks (name TEXT PRIMARY KEY, rowid_max INTEGER NOT NULL)`);
+map.exec(
+  `CREATE TABLE IF NOT EXISTS watermarks (name TEXT PRIMARY KEY, rowid_max INTEGER NOT NULL)`,
+);
 const readWatermark = map.prepare("SELECT rowid_max FROM watermarks WHERE name = ?");
 const writeWatermark = map.prepare(
   "INSERT INTO watermarks(name, rowid_max) VALUES (?, ?) ON CONFLICT(name) DO UPDATE SET rowid_max = excluded.rowid_max",
@@ -163,7 +165,6 @@ export async function refreshScripthashMap(): Promise<{
     }
   }
 
-
   // Mempool addresses are a handful of rows — always mapped in full.
   const pending = idx
     .prepare("SELECT DISTINCT address FROM mempool_address_txs WHERE address IS NOT NULL")
@@ -173,12 +174,13 @@ export async function refreshScripthashMap(): Promise<{
     scanned += pending.length;
   }
 
-  const total = (map.prepare("SELECT COUNT(*) AS count FROM scripthashes").get() as {
-    count: number;
-  }).count;
+  const total = (
+    map.prepare("SELECT COUNT(*) AS count FROM scripthashes").get() as {
+      count: number;
+    }
+  ).count;
   return { added, scanned, total, ms: Date.now() - startedAt };
 }
-
 
 /**
  * Map only the addresses touched by the current mempool. This is a handful of
@@ -220,9 +222,6 @@ export function mapAddresses(addresses: Iterable<string>): number {
   run([...addresses]);
   return added;
 }
-
-
-
 
 // ---- Address-level queries (the actual Electrum payloads) ----
 
@@ -286,7 +285,6 @@ export function listUnspent(address: string): Utxo[] {
     )
     .all(address) as Utxo[];
 }
-
 
 export function indexerTipHeight(): number {
   const row = idx.prepare("SELECT MAX(height) AS h FROM blocks").get() as { h: number | null };

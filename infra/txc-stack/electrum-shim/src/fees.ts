@@ -9,8 +9,10 @@
 // the background, and fall back to the relay floor while the cache is cold.
 
 import { estimateSmartFee, getMempoolInfo } from "./rpc.js";
+import { feeTarget } from "./limits.js";
 
-const TTL_MS = Number(process.env.FEE_CACHE_TTL_MS ?? 120_000);
+const configuredTtl = Number(process.env.FEE_CACHE_TTL_MS ?? 120_000);
+const TTL_MS = Number.isFinite(configuredTtl) && configuredTtl >= 30_000 ? configuredTtl : 120_000;
 const FLOOR = 0.00001;
 
 interface Entry {
@@ -65,6 +67,7 @@ function refresh(target: number): Promise<void> {
  * stale cache hit while a refresh runs, or the relay floor on a cold cache.
  */
 export async function getFeeEstimate(target: number): Promise<number> {
+  target = feeTarget(target);
   const hit = cache.get(target);
   if (hit) {
     if (Date.now() - hit.at > TTL_MS) void refresh(target);

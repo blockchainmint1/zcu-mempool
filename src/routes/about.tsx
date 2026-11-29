@@ -12,6 +12,8 @@ export const Route = createFileRoute("/about")({
       { name: "description", content: DESC },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: AboutPage,
@@ -23,12 +25,17 @@ function AboutPage() {
       <h1 className="font-display text-4xl mb-4">About this explorer</h1>
       <p className="text-muted-foreground leading-relaxed">
         A real-time block explorer for{" "}
-        <a href="https://zerochill.com" target="_blank" rel="noreferrer" className="text-primary hover:underline">
+        <a
+          href="https://zerochill.com"
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary hover:underline"
+        >
           Zero Chill Units
         </a>{" "}
-        — an EVM chain secured by Scrypt proof-of-work with AuxPoW merged
-        mining. Everything you see is read live from a Zero Chill node; nothing
-        is cached longer than a few seconds.
+        — an EVM chain secured by Scrypt proof-of-work with AuxPoW merged mining. Live chain state
+        comes from the node; historical activity comes from a dedicated indexer, with freshness and
+        outage warnings when available.
       </p>
 
       <h2 className="font-display text-2xl mt-8 mb-3">Chain parameters</h2>
@@ -53,29 +60,41 @@ function AboutPage() {
 
       <h2 className="font-display text-2xl mt-8 mb-3">Where the data comes from</h2>
       <p className="text-muted-foreground leading-relaxed">
-        This site talks to a go-ethereum node over JSON-RPC and re-serves the
-        results through its own{" "}
-        <Link to="/docs" className="text-primary hover:underline">public API</Link>.
-        Blocks, transactions, receipts, balances, the txpool and mining stats
-        are all live reads — there is no third party in the path.
+        This site talks to a go-ethereum node over JSON-RPC and re-serves the results through its
+        own{" "}
+        <Link to="/docs" className="text-primary hover:underline">
+          public API
+        </Link>
+        . Balances and txpool state are live reads. Address history, token transfers, holder lists
+        and historical block times are served by the dedicated indexer. Public reads use short
+        caches; historical block pages can be cached longer.
       </p>
 
-      <h2 className="font-display text-2xl mt-8 mb-3">What is not here yet</h2>
+      <h2 className="font-display text-2xl mt-8 mb-3">History and verification</h2>
       <p className="text-muted-foreground leading-relaxed">
-        Per-address transaction history, token transfers and a richlist all
-        require indexing every block's logs into a database. Live state
-        (balances, nonces, contract code) is exact today; historical queries
-        arrive with the indexer.
+        Per-address history, token pages, holder lists, a ZCU richlist and source verification are
+        available through the indexer. Internal transaction traces and an Etherscan-compatible API
+        are not currently provided.
       </p>
 
       <h2 className="font-display text-2xl mt-8 mb-3">Run a node</h2>
       <p className="text-muted-foreground leading-relaxed">
         Full setup instructions, genesis file and peer list live at{" "}
-        <a href={ZCU_NETWORK.buildDocs} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+        <a
+          href={ZCU_NETWORK.buildDocs}
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary hover:underline"
+        >
           zerochill.com/build
         </a>
         . Source for the node client is at{" "}
-        <a href={ZCU_NETWORK.sourceRepo} target="_blank" rel="noreferrer" className="text-primary hover:underline">
+        <a
+          href={ZCU_NETWORK.sourceRepo}
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary hover:underline"
+        >
           the zcu-geth repository
         </a>
         .

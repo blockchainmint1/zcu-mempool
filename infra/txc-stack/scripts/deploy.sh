@@ -17,14 +17,18 @@ set -euo pipefail
 SRC="${SRC:-/opt/txc-mempool}"
 DST="${DST:-/opt/txc-stack}"
 
-echo "==> pulling latest code in $SRC"
-git -C "$SRC" pull --ff-only
+DEPLOY_COMMIT="${DEPLOY_COMMIT:-$(git -C "$SRC" rev-parse HEAD)}"
+[[ "$DEPLOY_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo 'DEPLOY_COMMIT must be a full approved commit hash'; exit 1; }
+STAGING="$(mktemp -d)"
+trap 'rm -rf "$STAGING"' EXIT
+git -C "$SRC" archive "$DEPLOY_COMMIT" infra/txc-stack | tar -x -C "$STAGING"
+echo "==> deploying pinned commit $DEPLOY_COMMIT (no automatic branch pull)"
 
 echo "==> syncing stack files into $DST (data/ and .env preserved)"
 rsync -a --delete \
   --exclude 'data/' \
   --exclude '.env' \
-  "$SRC/infra/txc-stack/" "$DST/"
+  "$STAGING/infra/txc-stack/" "$DST/"
 
 cd "$DST"
 

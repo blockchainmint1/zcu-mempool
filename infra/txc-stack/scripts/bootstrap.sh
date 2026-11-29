@@ -41,8 +41,8 @@ if ! curl -fsS --user "${RPC_USER}:${RPC_PASSWORD}" \
   echo "!! Could not reach texitcoind RPC. Make sure node-spinner installed it,"
   echo "   that systemctl status texitcoind is active, and that texitcoin.conf has:"
   echo "     rpcbind=0.0.0.0"
-  echo "     rpcallowip=172.17.0.0/16"
-  echo "   (containers use the docker0 bridge to reach the host RPC.)"
+  echo "   Allow only the actual Docker subnets with scripts/restrict-rpc.sh."
+  echo "   Do not use a universal allow rule or assume the docker0 subnet."
   exit 1
 fi
 echo "    RPC OK"

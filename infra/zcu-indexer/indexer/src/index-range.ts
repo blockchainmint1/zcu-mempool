@@ -2,6 +2,8 @@
 
 import type { Client } from "./db.js";
 import { withTransaction, setIndexState } from "./db.js";
+import { contiguousBlocks, completeReceipts, transactionAddresses } from "./integrity.js";
+import { pool } from "./db.js";
 import {
   getBlocks,
   getReceipts,
@@ -98,9 +100,7 @@ async function insertTx(
   timestamp: number,
 ): Promise<bigint> {
   const gasUsed = r ? hexToNumber(r.gasUsed) : null;
-  const effPrice = r?.effectiveGasPrice
-    ? BigInt(r.effectiveGasPrice)
-    : BigInt(t.gasPrice || "0x0");
+  const effPrice = r?.effectiveGasPrice ? BigInt(r.effectiveGasPrice) : BigInt(t.gasPrice || "0x0");
   const fee = gasUsed != null ? BigInt(gasUsed) * effPrice : null;
 
   await c.query(
@@ -173,14 +173,14 @@ async function insertLogs(
   }
 }
 
-async function upsertAddresses(c: Client, touched: Map<string, AddressTouch>): Promise<void> {
-  if (touched.size === 0) return;
-
+async function classifyAddresses(
+  touched: Map<string, AddressTouch>,
+): Promise<Map<string, boolean>> {
   const entries = [...touched.entries()];
 
   // Detect contracts for addresses we have not classified yet. eth_getCode is
   // cheap and this only runs for genuinely new addresses.
-  const { rows: known } = await c.query(
+  const { rows: known } = await pool.query(
     "SELECT address FROM addresses WHERE address = ANY($1::text[])",
     [entries.map(([a]) => a)],
   );
@@ -195,15 +195,23 @@ async function upsertAddresses(c: Client, touched: Map<string, AddressTouch>): P
       contractFlags.set(a, !!code && code.length > 2);
     });
   }
+  return contractFlags;
+}
 
-  for (const [address, t] of entries) {
+async function upsertAddresses(
+  c: Client,
+  touched: Map<string, AddressTouch>,
+  contractFlags: Map<string, boolean>,
+): Promise<void> {
+  for (const [address, t] of touched) {
     await c.query(
       `INSERT INTO addresses (address, first_seen_block, last_seen_block, tx_count, is_contract)
        VALUES ($1,$2,$3,$4,$5)
        ON CONFLICT (address) DO UPDATE SET
          first_seen_block = LEAST(addresses.first_seen_block, EXCLUDED.first_seen_block),
          last_seen_block  = GREATEST(addresses.last_seen_block, EXCLUDED.last_seen_block),
-         tx_count         = addresses.tx_count + EXCLUDED.tx_count`,
+         tx_count         = addresses.tx_count + EXCLUDED.tx_count,
+         balance_updated_at = NULL`,
       [address, t.firstBlock, t.lastBlock, t.txCount, contractFlags.get(address) ?? false],
     );
   }
@@ -226,24 +234,45 @@ export async function indexRange(from: number, to: number): Promise<BatchResult 
   for (let h = from; h <= to; h++) heights.push(h);
 
   const raw = await getBlocks(heights);
-  const blocks = raw.filter((b): b is RawBlock => b != null);
+  const blocks = contiguousBlocks(raw, from);
   if (blocks.length === 0) return null;
+  if (blocks.length < heights.length)
+    console.warn(
+      `Incomplete block batch ${from}..${to}; indexing only ${blocks.length} contiguous blocks`,
+    );
 
   // One batched receipt fetch for the whole range rather than per block.
   const allTxHashes = blocks.flatMap((b) => b.transactions.map((t) => t.hash));
   const receipts = allTxHashes.length > 0 ? await getReceipts(allTxHashes) : [];
-  const receiptByHash = new Map<string, RawReceipt>();
-  receipts.forEach((r) => {
-    if (r?.transactionHash) receiptByHash.set(r.transactionHash, r);
-  });
+  const receiptByHash = completeReceipts(blocks, receipts);
 
   const touched = new Map<string, AddressTouch>();
   let txCount = 0;
   let logCount = 0;
 
+  for (const b of blocks) {
+    const height = hexToNumber(b.number);
+    touch(touched, b.miner, height, false);
+    for (const t of b.transactions) {
+      for (const address of transactionAddresses(t.from, t.to))
+        touch(touched, address, height, true);
+      const receipt = receiptByHash.get(t.hash);
+      if (receipt?.contractAddress) touch(touched, receipt.contractAddress, height, false);
+    }
+  }
+  // All network calls finish before opening the database transaction.
+  const contractFlags = await classifyAddresses(touched);
+  const last = blocks.at(-1);
+  if (!last) return null;
+
   // Ordering matters: transactions FK to blocks, and logs FK to blocks, so the
   // block row goes in before its children. All of it in one transaction.
   const result = await withTransaction(async (c) => {
+    if (from > 0) {
+      const previous = await c.query("SELECT hash FROM blocks WHERE number = $1", [from - 1]);
+      if (previous.rows[0]?.hash !== blocks[0]?.parentHash)
+        throw new Error("Batch no longer extends the stored chain; retry");
+    }
     for (const b of blocks) {
       const height = hexToNumber(b.number);
       const timestamp = hexToNumber(b.timestamp);
@@ -261,14 +290,10 @@ export async function indexRange(from: number, to: number): Promise<BatchResult 
       }
 
       await insertBlock(c, b, fees);
-      touch(touched, b.miner, height, false);
 
       for (const t of b.transactions) {
         const r = receiptByHash.get(t.hash) ?? null;
         await insertTx(c, t, r, timestamp);
-        touch(touched, t.from, height, true);
-        touch(touched, t.to, height, true);
-        if (r?.contractAddress) touch(touched, r.contractAddress, height, false);
         txCount++;
         if (r) {
           await insertLogs(c, r, height, timestamp);
@@ -277,10 +302,8 @@ export async function indexRange(from: number, to: number): Promise<BatchResult 
       }
     }
 
+    await upsertAddresses(c, touched, contractFlags);
 
-    await upsertAddresses(c, touched);
-
-    const last = blocks[blocks.length - 1]!;
     const lastHeight = hexToNumber(last.number);
     await setIndexState(c, lastHeight, last.hash);
 

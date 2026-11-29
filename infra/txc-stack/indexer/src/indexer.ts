@@ -14,6 +14,7 @@ import {
   type RpcBlock,
 } from "./rpc.js";
 import { db, getBlockHashAt, getTipHeight } from "./db.js";
+import { confirmedMismatch } from "./chain-integrity.js";
 
 const POLL_MS = Number(process.env.POLL_MS ?? 5_000);
 const MEMPOOL_REFRESH_MS = Number(process.env.MEMPOOL_REFRESH_MS ?? 15_000);
@@ -27,9 +28,7 @@ const insertOutput = db.prepare(
 const markSpent = db.prepare(
   "UPDATE outputs SET spent_txid = ?, spent_height = ? WHERE txid = ? AND vout = ?",
 );
-const getPrevOut = db.prepare(
-  "SELECT address, value FROM outputs WHERE txid = ? AND vout = ?",
-);
+const getPrevOut = db.prepare("SELECT address, value FROM outputs WHERE txid = ? AND vout = ?");
 const insertAddrTx = db.prepare(
   "INSERT OR IGNORE INTO address_txs(address, txid, height) VALUES (?, ?, ?)",
 );
@@ -111,18 +110,19 @@ const rollback = db.transaction((height: number) => {
   deleteBlock.run(height);
 });
 
-
 async function syncOnce(): Promise<void> {
   const nodeHeight = await getBlockCount();
   let localHeight = getTipHeight();
+  if (localHeight > nodeHeight)
+    throw new Error("Node is behind the indexer; keeping history and waiting");
 
   // Reorg detection: if our tip exists and doesn't match the node's block at
   // that height, roll back until we re-converge.
   while (localHeight >= 0) {
     const localHash = getBlockHashAt(localHeight);
     if (!localHash) break;
-    const nodeHash = await getBlockHash(localHeight).catch(() => null);
-    if (nodeHash && nodeHash === localHash) break;
+    const nodeHash = await getBlockHash(localHeight);
+    if (!confirmedMismatch(localHash, nodeHash)) break;
     console.log(`[indexer] reorg at ${localHeight}, rolling back`);
     rollback(localHeight);
     localHeight--;

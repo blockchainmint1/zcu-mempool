@@ -44,6 +44,8 @@ export interface IndexerTokenTransfer {
   blockNumber: number;
   logIndex: number;
   token: string;
+  decimals?: number | null;
+  symbol?: string | null;
   from: string | null;
   to: string | null;
   value: string | null;
@@ -150,9 +152,7 @@ export function getAddressTxs(
   page = 1,
   pageSize = 25,
 ): Promise<IndexerTxPage | null> {
-  return call<IndexerTxPage>(
-    `/address/${address.toLowerCase()}/txs${qs({ page, pageSize })}`,
-  );
+  return call<IndexerTxPage>(`/address/${address.toLowerCase()}/txs${qs({ page, pageSize })}`);
 }
 
 export function getAddressTokenTransfers(
@@ -279,7 +279,9 @@ export function getTokenHolders(
   limit = 50,
   offset = 0,
 ): Promise<IndexerTokenHolders | null> {
-  return call<IndexerTokenHolders>(`/token/${address.toLowerCase()}/holders${qs({ limit, offset })}`);
+  return call<IndexerTokenHolders>(
+    `/token/${address.toLowerCase()}/holders${qs({ limit, offset })}`,
+  );
 }
 
 export function getTokenTransfers(
@@ -349,7 +351,8 @@ export async function submitVerification(
       signal: ctrl.signal,
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
-    if (!res.ok) return { ok: false, status: res.status, message: data.error ?? "Verification failed" };
+    if (!res.ok)
+      return { ok: false, status: res.status, message: data.error ?? "Verification failed" };
     return { ok: true, status: 200 };
   } catch (e) {
     return { ok: false, status: 502, message: (e as Error).message };

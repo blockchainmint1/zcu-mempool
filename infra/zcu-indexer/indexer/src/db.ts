@@ -2,6 +2,11 @@
 // each indexed batch so a crash can never leave a half-written block.
 
 import pg from "pg";
+import {
+  REBUILD_ADDRESS_STATS,
+  DELETE_ORPHAN_ADDRESSES,
+  AFFECTED_ADDRESSES,
+} from "./address-stats.js";
 
 const { Pool } = pg;
 
@@ -83,7 +88,11 @@ export async function getStoredBlockHash(height: number): Promise<string | null>
  */
 export async function rollbackToHeight(height: number): Promise<void> {
   await withTransaction(async (c) => {
+    const affected = await c.query<{ address: string }>(AFFECTED_ADDRESSES, [height]);
+    const addresses = affected.rows.map((r) => r.address);
     await c.query("DELETE FROM blocks WHERE number > $1", [height]);
+    await c.query(REBUILD_ADDRESS_STATS, [addresses]);
+    await c.query(DELETE_ORPHAN_ADDRESSES, [addresses]);
     const { rows } = await c.query("SELECT hash FROM blocks WHERE number = $1", [height]);
     await c.query(
       `UPDATE index_state

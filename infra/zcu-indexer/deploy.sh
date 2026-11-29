@@ -2,7 +2,7 @@
 #
 # Deploy the ZCU indexer stack.
 #
-# Pulls the latest code from the git checkout and syncs it into the live
+# Deploys a pinned, already-fetched commit from the git checkout into the live
 # stack directory, preserving .env and data/. Safe to run repeatedly.
 #
 #   sudo /opt/zcu-indexer/deploy.sh
@@ -19,8 +19,19 @@ die() { printf '\n\033[1;31mERROR: %s\033[0m\n' "$1" >&2; exit 1; }
 [ -d "$REPO_DIR/.git" ] || die "$REPO_DIR is not a git checkout"
 [ -f "$STACK_DIR/.env" ] || die "$STACK_DIR/.env is missing — create it from .env.example first"
 
-say "Pulling latest code"
-git -C "$REPO_DIR" pull --ff-only
+DEPLOY_COMMIT="${DEPLOY_COMMIT:-$(git -C "$REPO_DIR" rev-parse HEAD)}"
+[[ "$DEPLOY_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "DEPLOY_COMMIT must be a full approved commit hash"
+git -C "$REPO_DIR" cat-file -e "$DEPLOY_COMMIT^{commit}" || die "approved commit not available locally"
+say "Deploying pinned commit $DEPLOY_COMMIT (no automatic branch pull)"
+STAGING="$(mktemp -d)"
+trap 'rm -rf "$STAGING"' EXIT
+git -C "$REPO_DIR" archive "$DEPLOY_COMMIT" infra/zcu-indexer | tar -x -C "$STAGING"
+SRC_DIR="$STAGING/infra/zcu-indexer"
+
+if docker compose --project-directory "$STACK_DIR" ps -q postgres | grep -q .; then
+  say "Backing up before deployment and integrity repair"
+  STACK_DIR="$STACK_DIR" bash "$SRC_DIR/backup.sh"
+fi
 
 say "Syncing stack files (preserving .env and data/)"
 mkdir -p "$STACK_DIR"
@@ -32,7 +43,7 @@ rsync -a --delete \
 cd "$STACK_DIR"
 
 say "Building images and starting postgres, indexer and api"
-docker compose up -d --build postgres indexer api
+docker compose up -d --build postgres verifier indexer api
 
 say "Validating nginx config"
 if [ -f ./data/certbot/conf/live/api.mempool.zerochill.com/fullchain.pem ]; then
@@ -81,6 +92,7 @@ done
 
 say "Status"
 docker compose ps
+STACK_DIR="$STACK_DIR" bash "$STACK_DIR/install-maintenance.sh"
 
-say "Indexer progress (Ctrl-C to stop watching)"
-docker compose logs -f --tail=20 indexer
+say "Recent indexer progress"
+docker compose logs --tail=20 indexer

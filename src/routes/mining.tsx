@@ -14,9 +14,14 @@ import {
 import { ZCU_NETWORK } from "@/lib/zcu/network";
 
 const COLORS = [
-  "var(--color-fee-6)", "var(--color-fee-5)", "var(--color-fee-4)",
-  "var(--color-fee-3)", "var(--color-fee-2)", "var(--color-fee-1)",
-  "var(--color-accent)", "var(--color-success)",
+  "var(--color-fee-6)",
+  "var(--color-fee-5)",
+  "var(--color-fee-4)",
+  "var(--color-fee-3)",
+  "var(--color-fee-2)",
+  "var(--color-fee-1)",
+  "var(--color-accent)",
+  "var(--color-success)",
 ];
 
 const TITLE = "Mining — ZCU Explorer";
@@ -30,6 +35,8 @@ export const Route = createFileRoute("/mining")({
       { name: "description", content: DESC },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: MiningPage,
@@ -60,8 +67,8 @@ function MiningPage() {
       <header className="space-y-1">
         <h1 className="font-display text-2xl tracking-wide">Mining</h1>
         <p className="text-sm text-muted-foreground">
-          {ZCU_NETWORK.consensus}. Hashrate is estimated from difficulty and
-          observed block spacing — there is no pool API to defer to.
+          {ZCU_NETWORK.consensus}. Hashrate is estimated from difficulty and observed block spacing
+          — there is no pool API to defer to.
         </p>
       </header>
 

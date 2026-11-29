@@ -20,6 +20,8 @@ export const Route = createFileRoute("/tx/$txid")({
         { name: "description", content: desc },
         { property: "og:title", content: title },
         { property: "og:description", content: desc },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
       ],
     };
   },
@@ -46,7 +48,11 @@ function TxPage() {
   });
 
   if (q.isLoading) {
-    return <div className="max-w-5xl mx-auto px-4 py-16 text-sm text-muted-foreground">Loading transaction…</div>;
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-16 text-sm text-muted-foreground">
+        Loading transaction…
+      </div>
+    );
   }
   if (q.isError || !q.data) {
     return (
@@ -56,7 +62,9 @@ function TxPage() {
         <p className="text-xs text-muted-foreground">
           It may not have reached this node yet, or it was dropped from the txpool.
         </p>
-        <Link to="/" className="text-primary text-sm hover:underline">← Dashboard</Link>
+        <Link to="/" className="text-primary text-sm hover:underline">
+          ← Dashboard
+        </Link>
       </div>
     );
   }
@@ -92,7 +100,11 @@ function TxPage() {
           <Row
             label="From"
             value={
-              <Link to="/address/$addr" params={{ addr: t.from }} className="text-primary hover:underline">
+              <Link
+                to="/address/$addr"
+                params={{ addr: t.from }}
+                className="text-primary hover:underline"
+              >
                 {t.from}
               </Link>
             }
@@ -101,7 +113,11 @@ function TxPage() {
             label="To"
             value={
               t.to ? (
-                <Link to="/address/$addr" params={{ addr: t.to }} className="text-primary hover:underline">
+                <Link
+                  to="/address/$addr"
+                  params={{ addr: t.to }}
+                  className="text-primary hover:underline"
+                >
                   {t.to}
                 </Link>
               ) : t.contractAddress ? (
@@ -183,10 +199,17 @@ function TxPage() {
           </h2>
           <div className="space-y-2">
             {t.logs.map((l) => (
-              <div key={l.logIndex} className="rounded-md surface-2 border border-border p-3 font-mono text-[11px] space-y-1">
+              <div
+                key={l.logIndex}
+                className="rounded-md surface-2 border border-border p-3 font-mono text-[11px] space-y-1"
+              >
                 <div>
                   <span className="text-muted-foreground">address </span>
-                  <Link to="/address/$addr" params={{ addr: l.address }} className="text-primary hover:underline">
+                  <Link
+                    to="/address/$addr"
+                    params={{ addr: l.address }}
+                    className="text-primary hover:underline"
+                  >
                     {l.address}
                   </Link>
                 </div>

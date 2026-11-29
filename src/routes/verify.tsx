@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { zcu } from "@/lib/zcu/api";
 import { ZCU_API_BASE } from "@/lib/zcu/network";
+import { Button } from "@/components/ui/button";
 
 export const Route = createFileRoute("/verify")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -26,15 +27,7 @@ export const Route = createFileRoute("/verify")({
   component: VerifyPage,
 });
 
-const LICENSES = [
-  "None",
-  "MIT",
-  "GPL-3.0",
-  "LGPL-3.0",
-  "Apache-2.0",
-  "BSD-3-Clause",
-  "Unlicense",
-];
+const LICENSES = ["None", "MIT", "GPL-3.0", "LGPL-3.0", "Apache-2.0", "BSD-3-Clause", "Unlicense"];
 
 function VerifyPage() {
   const { address: initialAddress } = Route.useSearch();
@@ -110,9 +103,8 @@ function VerifyPage() {
         </span>
         <h1 className="font-display text-2xl">Verify contract source</h1>
         <p className="text-sm text-muted-foreground max-w-2xl">
-          Paste the exact Solidity source that produced the deployed bytecode. We
-          compile it here and compare the runtime code byte for byte — no trust
-          required, and nothing is published unless it matches.
+          Solidity source or standard JSON input. Executable bytecode must match; Solidity metadata
+          and compiler-declared immutable values are excluded.
         </p>
       </header>
 
@@ -129,9 +121,14 @@ function VerifyPage() {
         </div>
       )}
 
-      <form onSubmit={submit} className="rounded-md surface-2 border border-border p-4 md:p-6 space-y-4">
+      <form
+        onSubmit={submit}
+        className="rounded-md surface-2 border border-border p-4 md:p-6 space-y-4"
+      >
         <div>
-          <label className={label} htmlFor="v-address">Contract address</label>
+          <label className={label} htmlFor="v-address">
+            Contract address
+          </label>
           <input
             id="v-address"
             className={field}
@@ -144,7 +141,9 @@ function VerifyPage() {
 
         <div className="grid md:grid-cols-2 gap-4">
           <div>
-            <label className={label} htmlFor="v-name">Contract name</label>
+            <label className={label} htmlFor="v-name">
+              Contract name
+            </label>
             <input
               id="v-name"
               className={field}
@@ -155,7 +154,9 @@ function VerifyPage() {
             />
           </div>
           <div>
-            <label className={label} htmlFor="v-compiler">Compiler version</label>
+            <label className={label} htmlFor="v-compiler">
+              Compiler version
+            </label>
             <select
               id="v-compiler"
               className={field}
@@ -167,7 +168,9 @@ function VerifyPage() {
                 {compilers.isLoading ? "Loading compilers…" : "Select a version"}
               </option>
               {(compilers.data?.versions ?? []).map((v) => (
-                <option key={v} value={v}>{v}</option>
+                <option key={v} value={v}>
+                  {v}
+                </option>
               ))}
             </select>
           </div>
@@ -183,7 +186,9 @@ function VerifyPage() {
             Optimization enabled
           </label>
           <div>
-            <label className={label} htmlFor="v-runs">Optimizer runs</label>
+            <label className={label} htmlFor="v-runs">
+              Optimizer runs
+            </label>
             <input
               id="v-runs"
               type="number"
@@ -195,7 +200,9 @@ function VerifyPage() {
             />
           </div>
           <div>
-            <label className={label} htmlFor="v-license">License</label>
+            <label className={label} htmlFor="v-license">
+              License
+            </label>
             <select
               id="v-license"
               className={field}
@@ -203,14 +210,18 @@ function VerifyPage() {
               onChange={(e) => setLicense(e.target.value)}
             >
               {LICENSES.map((l) => (
-                <option key={l} value={l}>{l}</option>
+                <option key={l} value={l}>
+                  {l}
+                </option>
               ))}
             </select>
           </div>
         </div>
 
         <div>
-          <label className={label} htmlFor="v-source">Solidity source</label>
+          <label className={label} htmlFor="v-source">
+            Solidity source / standard JSON
+          </label>
           <textarea
             id="v-source"
             className={`${field} h-64 resize-y`}
@@ -235,21 +246,20 @@ function VerifyPage() {
         </div>
 
         {result && (
-          <p
-            className={`text-xs font-mono ${result.ok ? "text-primary" : "text-destructive"}`}
-          >
+          <p className={`text-xs font-mono ${result.ok ? "text-primary" : "text-destructive"}`}>
             {result.message}
           </p>
         )}
 
         <div className="flex items-center gap-3">
-          <button
+          <Button
+            variant="outline"
             type="submit"
             disabled={busy}
             className="px-4 py-2 rounded-sm border border-primary text-primary text-xs font-mono hover:bg-primary/10 disabled:opacity-40"
           >
             {busy ? "Compiling…" : "Verify & publish"}
-          </button>
+          </Button>
           {address && /^0x[0-9a-fA-F]{40}$/.test(address) && (
             <Link
               to="/address/$addr"

@@ -2,13 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useState } from "react";
 import { zcu } from "@/lib/zcu/api";
-import {
-  formatNumber,
-  shortAddr,
-  shortHash,
-  timeAgo,
-  formatTokenAmount,
-} from "@/lib/zcu/format";
+import { formatNumber, shortAddr, shortHash, timeAgo, formatTokenAmount } from "@/lib/zcu/format";
 import { StatTile } from "@/components/explorer/StatTile";
 
 export const Route = createFileRoute("/token/$addr")({

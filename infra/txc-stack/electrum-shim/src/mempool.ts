@@ -44,7 +44,7 @@ let snapshot: Snapshot = {
 
 // Decoded mempool transactions, keyed by txid. Mempool txs are immutable, so a
 // tx only ever has to be fetched from the node once.
-const txCache = new Map<string, Record<string, any>>();
+const txCache = new Map<string, Record<string, unknown>>();
 let refreshing = false;
 
 function toSats(value: unknown): number {
@@ -53,10 +53,11 @@ function toSats(value: unknown): number {
   return Math.round(n * 1e8);
 }
 
-function addressesOf(vout: Record<string, any>): string[] {
-  const spk = vout?.scriptPubKey ?? {};
+function addressesOf(vout: Record<string, unknown>): string[] {
+  const spk = (vout?.scriptPubKey ?? {}) as { address?: unknown; addresses?: unknown };
   if (typeof spk.address === "string") return [spk.address];
-  if (Array.isArray(spk.addresses)) return spk.addresses.filter((a: unknown) => typeof a === "string");
+  if (Array.isArray(spk.addresses))
+    return spk.addresses.filter((a: unknown) => typeof a === "string");
   return [];
 }
 
@@ -75,19 +76,19 @@ async function refresh(): Promise<void> {
       let tx = txCache.get(txid);
       if (!tx) {
         try {
-          tx = (await getRawTxVerbose(txid)) as Record<string, any>;
+          tx = (await getRawTxVerbose(txid)) as Record<string, unknown>;
         } catch {
           continue; // evicted between the listing and the fetch
         }
         txCache.set(txid, tx);
       }
 
-      for (const input of (tx.vin ?? []) as Record<string, any>[]) {
+      for (const input of (tx.vin ?? []) as Record<string, unknown>[]) {
         if (typeof input?.txid === "string" && typeof input?.vout === "number") {
           spent.add(`${input.txid}:${input.vout}`);
         }
       }
-      for (const vout of (tx.vout ?? []) as Record<string, any>[]) {
+      for (const vout of (tx.vout ?? []) as Record<string, unknown>[]) {
         const value = toSats(vout?.value);
         if (value <= 0) continue;
         for (const address of addressesOf(vout)) {

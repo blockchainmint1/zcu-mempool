@@ -17,6 +17,8 @@ export const Route = createFileRoute("/mempool/")({
       { name: "description", content: DESC },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: MempoolPage,
@@ -60,20 +62,32 @@ function MempoolPage() {
       <header className="space-y-1">
         <h1 className="font-display text-2xl tracking-wide">Txpool</h1>
         <p className="text-sm text-muted-foreground">
-          Transactions the node has accepted but not yet mined. "Queued" means a
-          nonce gap is holding the transaction back.
+          Transactions the node has accepted but not yet mined. "Queued" means a nonce gap is
+          holding the transaction back.
         </p>
       </header>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatTile label="Pending" value={mempool ? formatNumber(mempool.pending) : "—"} hint="ready to mine" />
-        <StatTile label="Queued" value={mempool ? formatNumber(mempool.queued) : "—"} hint="waiting on nonce" />
+        <StatTile
+          label="Pending"
+          value={mempool ? formatNumber(mempool.pending) : "—"}
+          hint="ready to mine"
+        />
+        <StatTile
+          label="Queued"
+          value={mempool ? formatNumber(mempool.queued) : "—"}
+          hint="waiting on nonce"
+        />
         <StatTile
           label="Median gas price"
           value={median ? `${median.toFixed(median < 1 ? 3 : 2)} gwei` : "—"}
           hint={chain ? `node suggests ${formatGwei(chain.gasPriceWei)}` : undefined}
         />
-        <StatTile label="Gas demand" value={totalGas ? formatGas(totalGas) : "—"} hint="sum of gas limits" />
+        <StatTile
+          label="Gas demand"
+          value={totalGas ? formatGas(totalGas) : "—"}
+          hint="sum of gas limits"
+        />
       </div>
 
       <section className="space-y-3">
@@ -93,7 +107,9 @@ function MempoolPage() {
           </div>
         ) : (
           <div className="grid md:grid-cols-2 gap-2">
-            {txs.map((t) => <TxListRow key={t.hash} tx={toTx(t)} />)}
+            {txs.map((t) => (
+              <TxListRow key={t.hash} tx={toTx(t)} />
+            ))}
           </div>
         )}
       </section>

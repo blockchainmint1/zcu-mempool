@@ -182,6 +182,8 @@ export interface ZcuTokenTransfer {
   blockNumber: number;
   logIndex: number;
   token: string;
+  decimals?: number | null;
+  symbol?: string | null;
   from: string | null;
   to: string | null;
   value: string | null;

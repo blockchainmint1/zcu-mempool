@@ -13,7 +13,11 @@ export interface ZcuFeedSnapshot {
 
 export function updateFeed(
   previous: ZcuFeedSnapshot,
-  results: [PromiseSettledResult<ZcuChainInfo>, PromiseSettledResult<ZcuBlock[]>, PromiseSettledResult<ZcuMempool>],
+  results: [
+    PromiseSettledResult<ZcuChainInfo>,
+    PromiseSettledResult<ZcuBlock[]>,
+    PromiseSettledResult<ZcuMempool>,
+  ],
   now: number,
 ): ZcuFeedSnapshot {
   const [chain, blocks, mempool] = results;

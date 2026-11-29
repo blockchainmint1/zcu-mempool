@@ -50,7 +50,9 @@ export function ConfirmedBlocksStrip({ blocks, emptyLabel = "Waiting for blocksâ
                   {b.baseFeePerGas ? formatGwei(b.baseFeePerGas) : `${util.toFixed(0)}% gas`}
                 </div>
                 {b.feesWei && b.feesWei !== "0" && (
-                  <div className="text-[10px] mt-2 opacity-90">{formatZcu(b.feesWei, " ZCU", 4)}</div>
+                  <div className="text-[10px] mt-2 opacity-90">
+                    {formatZcu(b.feesWei, " ZCU", 4)}
+                  </div>
                 )}
                 <div className="text-[9px] mt-1 opacity-75">
                   {b.txCount} tx Â· {Math.round(b.size / 1024)} kB

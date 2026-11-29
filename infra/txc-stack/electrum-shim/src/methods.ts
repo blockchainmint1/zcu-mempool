@@ -15,6 +15,8 @@ import {
 import { getFeeEstimate, getRelayFee } from "./fees.js";
 import { isSpentInMempool, pendingCredit, pendingUtxos } from "./mempool.js";
 import { merkleBranch } from "./merkle.js";
+import { headerAt } from "./header-cache.js";
+import { feeTarget, mapBounded } from "./limits.js";
 import { historyStatus } from "./scripthash.js";
 import {
   getBlockCount,
@@ -94,17 +96,10 @@ function historyFor(address: string): { tx_hash: string; height: number; fee?: n
  * what made an incoming payment show in history while the balance stayed put.
  */
 function unspentFor(address: string) {
-  const confirmed = listUnspent(address).filter(
-    (u) => !isSpentInMempool(u.tx_hash, u.tx_pos),
-  );
-  const pendingList = pendingUtxos(address).filter(
-    (p) => !isSpentInMempool(p.tx_hash, p.tx_pos),
-  );
+  const confirmed = listUnspent(address).filter((u) => !isSpentInMempool(u.tx_hash, u.tx_pos));
+  const pendingList = pendingUtxos(address).filter((p) => !isSpentInMempool(p.tx_hash, p.tx_pos));
   const seen = new Set(confirmed.map((u) => `${u.tx_hash}:${u.tx_pos}`));
-  return [
-    ...confirmed,
-    ...pendingList.filter((p) => !seen.has(`${p.tx_hash}:${p.tx_pos}`)),
-  ];
+  return [...confirmed, ...pendingList.filter((p) => !seen.has(`${p.tx_hash}:${p.tx_pos}`))];
 }
 
 export function statusFor(scripthash: string): string | null {
@@ -144,17 +139,24 @@ export async function handle(method: string, params: unknown[]): Promise<unknown
     }
     case "blockchain.block.header": {
       const height = Number(params[0]);
-      if (!Number.isInteger(height) || height < 0) throw new RpcFault(1, "invalid height");
-      const hash = await getBlockHash(height);
-      return await getBlockHeaderHex(hash);
+      if (!Number.isSafeInteger(height) || height < 0) throw new RpcFault(1, "invalid height");
+      return await headerAt(height);
     }
     case "blockchain.block.headers": {
       const start = Number(params[0]);
       const count = Math.min(Number(params[1]) || 0, 2016);
+      if (
+        !Number.isSafeInteger(start) ||
+        start < 0 ||
+        !Number.isSafeInteger(count) ||
+        count < 0 ||
+        !Number.isSafeInteger(start + count)
+      )
+        throw new RpcFault(1, "invalid header range");
       const parts: string[] = [];
       for (let h = start; h < start + count; h++) {
         try {
-          parts.push(await getBlockHeaderHex(await getBlockHash(h)));
+          parts.push(await headerAt(h));
         } catch {
           break;
         }
@@ -164,7 +166,7 @@ export async function handle(method: string, params: unknown[]): Promise<unknown
 
     // ---- fees ----
     case "blockchain.estimatefee": {
-      const target = Math.max(1, Number(params[0]) || 1);
+      const target = feeTarget(Number(params[0]));
       // Cached/background-refreshed: never blocks the wallet on a slow node.
       return await getFeeEstimate(target);
     }
@@ -249,25 +251,25 @@ export async function handle(method: string, params: unknown[]): Promise<unknown
     // and counterparties without a second round trip.
     case "blockchain.transaction.get_detailed": {
       const txid = String(params[0]);
-      const tx = (await getRawTxVerbose(txid)) as Record<string, any>;
-      const vin: any[] = Array.isArray(tx.vin) ? tx.vin : [];
-      await Promise.all(
-        vin.slice(0, 100).map(async (input) => {
-          if (!input || typeof input.txid !== "string") return; // coinbase
-          try {
-            const prev = (await getRawTxVerbose(input.txid)) as Record<string, any>;
-            const out = prev?.vout?.[input.vout];
-            if (!out) return;
-            input.value = out.value;
-            input.scriptPubKey = out.scriptPubKey;
-            const addr =
-              out.scriptPubKey?.address ?? out.scriptPubKey?.addresses?.[0];
-            if (addr) input.address = addr;
-          } catch {
-            // A missing/pruned parent must not fail the whole lookup.
-          }
-        }),
-      );
+      const tx = await getRawTxVerbose(txid);
+      const vin = Array.isArray(tx["vin"]) ? (tx["vin"] as Record<string, unknown>[]) : [];
+      await mapBounded(vin.slice(0, 100), 4, async (input) => {
+        if (!input || typeof input.txid !== "string") return; // coinbase
+        try {
+          const prev = await getRawTxVerbose(input["txid"] as string);
+          const outputs = prev["vout"] as
+            | { value: number; scriptPubKey?: { address?: string; addresses?: string[] } }[]
+            | undefined;
+          const out = outputs?.[Number(input["vout"])];
+          if (!out) return;
+          input.value = out.value;
+          input.scriptPubKey = out.scriptPubKey;
+          const addr = out.scriptPubKey?.address ?? out.scriptPubKey?.addresses?.[0];
+          if (addr) input.address = addr;
+        } catch {
+          // A missing/pruned parent must not fail the whole lookup.
+        }
+      });
       return tx;
     }
 
@@ -317,15 +319,17 @@ export async function handle(method: string, params: unknown[]): Promise<unknown
       return { block_height: height, pos, merkle: merkleBranch(block.tx, pos) };
     }
 
-
-
     // ---- misc ----
     case "blockchain.numblocks.subscribe":
       return (await getTip()).height;
     case "server.add_peer":
       return false;
     case "blockchain.indexer.status":
-      return { ...indexStats(), indexer_tip: indexerTipHeight(), node_tip: (await getTip()).height };
+      return {
+        ...indexStats(),
+        indexer_tip: indexerTipHeight(),
+        node_tip: (await getTip()).height,
+      };
   }
   throw new RpcFault(-32601, `unknown method "${method}"`);
 }
@@ -350,7 +354,8 @@ async function explainBroadcastFailure(
     decoded = null;
   }
 
-  const alreadyKnown = /already[- ]?in[- ]?mempool|txn-already-known|already in block chain|txn-already-in-mempool/i;
+  const alreadyKnown =
+    /already[- ]?in[- ]?mempool|txn-already-known|already in block chain|txn-already-in-mempool/i;
   if (decoded && alreadyKnown.test(raw)) return { txid: decoded.txid, message: raw };
 
   if (decoded && /txn-mempool-conflict|insufficient fee|txn-already/i.test(raw)) {
@@ -381,9 +386,7 @@ async function explainBroadcastFailure(
 async function findConflictingMempoolTx(decoded: {
   vin: { txid?: string; vout?: number }[];
 }): Promise<string | null> {
-  const wanted = new Set(
-    decoded.vin.filter((i) => i.txid).map((i) => `${i.txid}:${i.vout ?? 0}`),
-  );
+  const wanted = new Set(decoded.vin.filter((i) => i.txid).map((i) => `${i.txid}:${i.vout ?? 0}`));
   if (wanted.size === 0) return null;
   try {
     const txids = await getRawMempoolTxids();

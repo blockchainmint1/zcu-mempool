@@ -1,0 +1,21 @@
+name: Audit regression checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      - run: bun install --frozen-lockfile
+      - run: |
+          for dir in infra/zcu-indexer/indexer infra/zcu-indexer/api infra/txc-stack/indexer infra/txc-stack/electrum-shim; do
+            bun install --cwd "$dir" --frozen-lockfile
+          done
+      - run: bun run test
+      - run: bun run typecheck
+      - run: bun run typecheck:infra
+      - run: bun run lint

@@ -36,9 +36,10 @@ export const Route = createFileRoute("/api/v1/block-times")({
       OPTIONS: optionsHandler,
       GET: async ({ request }) => {
         const url = new URL(request.url);
-        const requested = url.searchParams.get("mode") === "blocks"
-          ? "blocks"
-          : (url.searchParams.get("window") ?? "7d");
+        const requested =
+          url.searchParams.get("mode") === "blocks"
+            ? "blocks"
+            : (url.searchParams.get("window") ?? "7d");
         if (!WINDOWS.includes(requested as Window)) {
           return errorResponse("Invalid window — use blocks, 1d, 7d, or 30d", 400);
         }

@@ -23,7 +23,7 @@ export function weiToZcu(wei: string | bigint, maxFrac = 6): string {
   const sign = neg ? "-" : "";
   if (frac === 0n) return `${sign}${whole.toLocaleString()}`;
 
-  let fracStr = frac.toString().padStart(18, "0").slice(0, maxFrac).replace(/0+$/, "");
+  const fracStr = frac.toString().padStart(18, "0").slice(0, maxFrac).replace(/0+$/, "");
   // A tiny non-zero amount would round to "0" — show that it is dust instead.
   if (fracStr === "") return `${sign}0.${"0".repeat(maxFrac - 1)}1`.replace(/1$/, "…");
   return `${sign}${whole.toLocaleString()}.${fracStr}`;
@@ -175,10 +175,8 @@ export function formatTokenAmount(
   const sign = neg ? "-" : "";
   if (frac === 0n) return `${sign}${whole.toLocaleString()}`;
 
-  const fracStr = frac
-    .toString()
-    .padStart(decimals, "0")
-    .slice(0, maxFrac)
-    .replace(/0+$/, "");
-  return fracStr ? `${sign}${whole.toLocaleString()}.${fracStr}` : `${sign}${whole.toLocaleString()}`;
+  const fracStr = frac.toString().padStart(decimals, "0").slice(0, maxFrac).replace(/0+$/, "");
+  return fracStr
+    ? `${sign}${whole.toLocaleString()}.${fracStr}`
+    : `${sign}${whole.toLocaleString()}`;
 }

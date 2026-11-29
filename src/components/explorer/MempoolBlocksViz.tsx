@@ -18,7 +18,9 @@ export function MempoolBlocksViz({ mempool }: Props) {
   if (!mempool || total === 0) {
     return (
       <div className="rounded-md surface-2 border border-border px-4 py-8 text-sm text-muted-foreground text-center">
-        {mempool ? "Txpool is empty — nothing is waiting to be mined." : "Txpool data is unavailable."}
+        {mempool
+          ? "Txpool is empty — nothing is waiting to be mined."
+          : "Txpool data is unavailable."}
       </div>
     );
   }
@@ -29,7 +31,8 @@ export function MempoolBlocksViz({ mempool }: Props) {
       {buckets.map((b, i) => {
         const fmt = (v: number) => v.toFixed(v < 1 ? 3 : 1);
         const mid = b.maxGwei == null ? b.minGwei * 1.5 : (b.minGwei + b.maxGwei) / 2;
-        const range = b.maxGwei == null ? `${fmt(b.minGwei)}+` : `${fmt(b.minGwei)} – ${fmt(b.maxGwei)}`;
+        const range =
+          b.maxGwei == null ? `${fmt(b.minGwei)}+` : `${fmt(b.minGwei)} – ${fmt(b.maxGwei)}`;
         const color = gasColorVar(mid);
         // Fill height encodes how many txs sit in this price band.
         const filledPct = Math.max(6, (b.count / max) * 100);
@@ -53,9 +56,7 @@ export function MempoolBlocksViz({ mempool }: Props) {
                 <div className="text-[9px] uppercase tracking-widest opacity-80 mt-1">
                   transactions
                 </div>
-                <div className="text-[10px] font-semibold mt-3 opacity-95">
-                  {range} gwei
-                </div>
+                <div className="text-[10px] font-semibold mt-3 opacity-95">{range} gwei</div>
                 <div className="text-[9px] opacity-70 mt-1">
                   {(b.gasTotal / 1e6).toFixed(2)}M gas
                 </div>

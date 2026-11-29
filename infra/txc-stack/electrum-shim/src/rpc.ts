@@ -4,6 +4,8 @@
 // than a JSON parse crash that takes the process down.
 
 const RPC_URL = process.env.RPC_URL ?? "http://host.docker.internal:15739";
+import { boundedPool } from "./limits.js";
+const nodeWork = boundedPool(4, 32);
 const RPC_USER = process.env.RPC_USER ?? "";
 const RPC_PASS = process.env.RPC_PASSWORD ?? "";
 // Fail before a mobile Electrum client's own request timer expires. A late RPC
@@ -24,6 +26,9 @@ export class RpcError extends Error {
 }
 
 export async function rpc<T = unknown>(method: string, params: unknown[] = []): Promise<T> {
+  return nodeWork(() => callRpc<T>(method, params));
+}
+async function callRpc<T>(method: string, params: unknown[]): Promise<T> {
   const id = nextId++;
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), RPC_TIMEOUT_MS);

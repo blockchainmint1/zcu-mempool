@@ -1,8 +1,7 @@
-// Read-only HTTP API over the ZCU index.
+// HTTP API over the ZCU index; compilation is delegated to an isolated service.
 //
-// Node's built-in http server — no framework. Every route is a plain SELECT;
-// there are no writes here at all, which is the point: the explorer gets
-// history without any path to mutate the index.
+// Reads cannot mutate indexed chain history. Verification writes only matched
+// source and ABI records, and never compiles on this process's event loop.
 
 import http from "node:http";
 import { timingSafeEqual } from "node:crypto";
@@ -46,7 +45,7 @@ function json(res: http.ServerResponse, status: number, body: unknown): void {
 }
 
 function authorized(req: http.IncomingMessage): boolean {
-  if (!TOKEN) return true; // no token configured: local/dev mode
+  if (!TOKEN) return false; // fail closed, including accidentally unconfigured deployments
   const header = req.headers["authorization"];
   if (typeof header !== "string" || !header.startsWith("Bearer ")) return false;
   const given = Buffer.from(header.slice(7));
@@ -165,11 +164,11 @@ async function addressTokenTransfers(addr: string, page: number, pageSize: numbe
       [TRANSFER_TOPIC, topic],
     ),
     pool.query(
-      `SELECT tx_hash, block_number, log_index, address,
-              topic1, topic2, topic3, data, timestamp
-         FROM logs
-        WHERE topic0 = $1 AND (topic1 = $2 OR topic2 = $2)
-        ORDER BY block_number DESC, log_index DESC
+      `SELECT l.tx_hash, l.block_number, l.log_index, l.address,
+              l.topic1, l.topic2, l.topic3, l.data, l.timestamp, m.decimals, m.symbol
+         FROM logs l LEFT JOIN token_meta m ON m.address = l.address
+        WHERE l.topic0 = $1 AND (l.topic1 = $2 OR l.topic2 = $2)
+        ORDER BY l.block_number DESC, l.log_index DESC
         LIMIT $3 OFFSET $4`,
       [TRANSFER_TOPIC, topic, pageSize, offset],
     ),
@@ -193,6 +192,8 @@ async function addressTokenTransfers(addr: string, page: number, pageSize: numbe
         blockNumber: r.block_number,
         logIndex: r.log_index,
         token: r.address,
+        decimals: r.decimals ?? null,
+        symbol: r.symbol ?? null,
         from,
         to,
         value: isNft ? null : r.data && r.data !== "0x" ? BigInt(r.data).toString() : "0",
@@ -264,10 +265,7 @@ async function stats() {
 
 type BlockTimeWindow = "1d" | "7d" | "30d";
 
-const BLOCK_TIME_WINDOWS: Record<
-  BlockTimeWindow,
-  { seconds: number; bucketSeconds: number }
-> = {
+const BLOCK_TIME_WINDOWS: Record<BlockTimeWindow, { seconds: number; bucketSeconds: number }> = {
   "1d": { seconds: 24 * 3600, bucketSeconds: 15 * 60 },
   "7d": { seconds: 7 * 24 * 3600, bucketSeconds: 2 * 3600 },
   "30d": { seconds: 30 * 24 * 3600, bucketSeconds: 8 * 3600 },
@@ -351,6 +349,16 @@ async function blockTimes(window: BlockTimeWindow, perBlock: boolean) {
 // ---------- router ----------
 
 const MAX_BODY_BYTES = 1_000_000;
+let healthProbe: { until: number; value: Promise<boolean> } | null = null;
+function databaseHealthy(): Promise<boolean> {
+  if (healthProbe && Date.now() < healthProbe.until) return healthProbe.value;
+  const value = pool.query("SELECT 1").then(
+    () => true,
+    () => false,
+  );
+  healthProbe = { until: Date.now() + 5000, value };
+  return value;
+}
 
 function readBody(req: http.IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -380,12 +388,8 @@ const server = http.createServer(async (req, res) => {
 
   // Unauthenticated liveness probe for docker healthcheck.
   if (path === "/health") {
-    try {
-      await pool.query("SELECT 1");
-      return json(res, 200, { ok: true });
-    } catch {
-      return json(res, 503, { ok: false });
-    }
+    const ok = await databaseHealthy();
+    return json(res, ok ? 200 : 503, { ok });
   }
 
   if (!authorized(req)) return json(res, 401, { error: "Unauthorized" });
@@ -416,7 +420,7 @@ const server = http.createServer(async (req, res) => {
         });
         return json(res, 200, result);
       } catch (e) {
-        if (e instanceof VerifyError) return json(res, 400, { error: e.message });
+        if (e instanceof VerifyError) return json(res, e.status, { error: e.message });
         throw e;
       }
     }
@@ -486,6 +490,8 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, () => {
   console.log(`zcu-indexer-api listening on :${PORT} (auth ${TOKEN ? "on" : "OFF"})`);
 });
+server.requestTimeout = 15_000;
+server.headersTimeout = 10_000;
 
 for (const sig of ["SIGTERM", "SIGINT"] as const) {
   process.on(sig, () => {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { zcu } from "@/lib/zcu/api";
 import {
   formatZcu,
+  formatTokenAmount,
   formatNumber,
   formatBytes,
   shortHash,
@@ -11,6 +12,7 @@ import {
   timeAgo,
 } from "@/lib/zcu/format";
 import { StatTile } from "@/components/explorer/StatTile";
+import { Button } from "@/components/ui/button";
 import type { ZcuAddressTx, ZcuTokenTransfer } from "@/lib/zcu/types";
 
 export const Route = createFileRoute("/address/$addr")({
@@ -23,6 +25,8 @@ export const Route = createFileRoute("/address/$addr")({
         { name: "description", content: desc },
         { property: "og:title", content: title },
         { property: "og:description", content: desc },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
       ],
     };
   },
@@ -36,9 +40,7 @@ function Direction({ d }: { d: "in" | "out" }) {
     <span
       className={
         "inline-block rounded-sm px-1.5 py-0.5 text-[10px] uppercase tracking-wider font-mono " +
-        (d === "in"
-          ? "bg-primary/15 text-primary"
-          : "bg-muted text-muted-foreground")
+        (d === "in" ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")
       }
     >
       {d}
@@ -64,22 +66,24 @@ function Pager({
         Page {formatNumber(page)} of {formatNumber(totalPages)} · {formatNumber(total)} total
       </span>
       <div className="flex gap-2">
-        <button
+        <Button
+          variant="ghost"
           type="button"
           disabled={page <= 1}
           onClick={() => onChange(page - 1)}
           className="px-2 py-1 rounded-sm border border-border disabled:opacity-30 hover:text-primary"
         >
           ← Prev
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
           type="button"
           disabled={page >= totalPages}
           onClick={() => onChange(page + 1)}
           className="px-2 py-1 rounded-sm border border-border disabled:opacity-30 hover:text-primary"
         >
           Next →
-        </button>
+        </Button>
       </div>
     </div>
   );
@@ -209,12 +213,8 @@ function TokenTable({ transfers }: { transfers: ZcuTokenTransfer[] }) {
                   <Direction d={t.direction} />
                 </td>
                 <td className="py-2 pr-3">
-                  <Link
-                    to="/address/$addr"
-                    params={{ addr: t.token }}
-                    className="hover:text-primary"
-                  >
-                    {shortAddr(t.token)}
+                  <Link to="/token/$addr" params={{ addr: t.token }} className="hover:text-primary">
+                    {t.symbol ?? shortAddr(t.token)}
                   </Link>
                 </td>
                 <td className="py-2 pr-3">
@@ -231,7 +231,9 @@ function TokenTable({ transfers }: { transfers: ZcuTokenTransfer[] }) {
                   )}
                 </td>
                 <td className="py-2 text-right">
-                  {t.type === "erc721" ? `#${t.tokenId}` : formatNumber(Number(t.value ?? 0))}
+                  {t.type === "erc721"
+                    ? `#${t.tokenId}`
+                    : formatTokenAmount(t.value ?? "0", t.decimals ?? null)}
                 </td>
               </tr>
             );
@@ -284,26 +286,33 @@ function ContractPanel({ addr }: { addr: string }) {
               <dd>{c.name}</dd>
             </div>
             <div>
-              <dt className="text-[10px] uppercase tracking-widest text-muted-foreground">Compiler</dt>
+              <dt className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                Compiler
+              </dt>
               <dd className="break-all">{c.compilerVersion}</dd>
             </div>
             <div>
-              <dt className="text-[10px] uppercase tracking-widest text-muted-foreground">Optimizer</dt>
+              <dt className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                Optimizer
+              </dt>
               <dd>{c.optimization ? `On (${c.optimizationRuns})` : "Off"}</dd>
             </div>
             <div>
-              <dt className="text-[10px] uppercase tracking-widest text-muted-foreground">License</dt>
+              <dt className="text-[10px] uppercase tracking-widest text-muted-foreground">
+                License
+              </dt>
               <dd>{c.license ?? "—"}</dd>
             </div>
           </dl>
 
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={() => setShowSource((v) => !v)}
             className="text-xs font-mono text-primary hover:underline"
           >
             {showSource ? "Hide source" : "Show source & ABI"}
-          </button>
+          </Button>
 
           {showSource && (
             <div className="space-y-3">
@@ -354,7 +363,9 @@ function AddressPage() {
       <div className="max-w-5xl mx-auto px-4 py-16 space-y-3">
         <h1 className="font-display text-xl">Not a valid address</h1>
         <p className="text-sm text-muted-foreground font-mono break-all">{addr}</p>
-        <Link to="/" className="text-primary text-sm hover:underline">← Dashboard</Link>
+        <Link to="/" className="text-primary text-sm hover:underline">
+          ← Dashboard
+        </Link>
       </div>
     );
   }
@@ -402,7 +413,8 @@ function AddressPage() {
 
       <section className="rounded-md surface-2 border border-border p-4 md:p-6 space-y-3">
         <div className="flex items-center gap-4 border-b border-border pb-3">
-          <button
+          <Button
+            variant="ghost"
             type="button"
             onClick={() => setTab("txs")}
             className={
@@ -411,8 +423,9 @@ function AddressPage() {
             }
           >
             Transactions
-          </button>
-          <button
+          </Button>
+          <Button
+            variant="ghost"
             type="button"
             onClick={() => setTab("tokens")}
             className={
@@ -421,19 +434,22 @@ function AddressPage() {
             }
           >
             Token transfers
-          </button>
+          </Button>
         </div>
 
         {!q.isLoading && history && !history.available ? (
           <div className="py-6 space-y-2 text-sm text-muted-foreground">
             <p>
-              Transaction history is temporarily unavailable — the indexer is
-              not responding. Balance and nonce above are read live from the
-              node and remain exact.
+              Transaction history is temporarily unavailable — the indexer is not responding.
+              Balance and nonce above are read live from the node and remain exact.
             </p>
             <div className="flex gap-3 pt-1 text-xs font-mono">
-              <Link to="/blocks" className="text-primary hover:underline">Browse blocks →</Link>
-              <Link to="/mempool" className="text-primary hover:underline">View txpool →</Link>
+              <Link to="/blocks" className="text-primary hover:underline">
+                Browse blocks →
+              </Link>
+              <Link to="/mempool" className="text-primary hover:underline">
+                View txpool →
+              </Link>
             </div>
           </div>
         ) : tab === "txs" ? (

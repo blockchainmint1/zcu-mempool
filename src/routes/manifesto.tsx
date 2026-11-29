@@ -11,6 +11,8 @@ export const Route = createFileRoute("/manifesto")({
       { name: "description", content: DESC },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: ManifestoPage,
@@ -53,8 +55,7 @@ function ManifestoPage() {
         </div>
         <h1 className="font-display text-4xl md:text-5xl">Manifesto</h1>
         <p className="text-sm text-muted-foreground leading-relaxed">
-          A short statement of what this chain is for, and what it refuses to
-          become.
+          A short statement of what this chain is for, and what it refuses to become.
         </p>
       </header>
 
@@ -72,7 +73,12 @@ function ManifestoPage() {
 
       <p className="text-sm text-muted-foreground">
         Ready to participate? Node setup, genesis, and mining details are at{" "}
-        <a href="https://zerochill.com/build" target="_blank" rel="noreferrer" className="text-primary hover:underline">
+        <a
+          href="https://zerochill.com/build"
+          target="_blank"
+          rel="noreferrer"
+          className="text-primary hover:underline"
+        >
           zerochill.com/build
         </a>
         .

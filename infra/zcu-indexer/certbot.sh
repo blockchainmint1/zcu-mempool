@@ -59,11 +59,8 @@ trap - EXIT
 say "Certificate in place"
 ls -1 "$STACK_DIR/data/certbot/conf/live/$DOMAIN/" 2>/dev/null || die "certificate files missing"
 
-say "Installing the monthly renewal cron"
-cat > /etc/cron.d/zcu-indexer-certbot <<EOF
-0 3 1 * * root cd $STACK_DIR && docker run --rm -v $STACK_DIR/data/certbot/conf:/etc/letsencrypt -v $STACK_DIR/data/certbot/www:/var/www/certbot certbot/certbot renew --webroot -w /var/www/certbot --quiet && docker compose restart nginx
-EOF
-chmod 644 /etc/cron.d/zcu-indexer-certbot
+say "Installing renewal and backup schedules"
+STACK_DIR="$STACK_DIR" bash "$STACK_DIR/install-maintenance.sh"
 
 echo
 echo "Done. Now run:  bash $STACK_DIR/deploy.sh"

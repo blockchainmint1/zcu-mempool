@@ -45,9 +45,7 @@ function Dashboard() {
       ? (latest.timestamp - oldest.timestamp) / (blocks.length - 1)
       : null;
   const hashrate =
-    latest && avgBlockTime && avgBlockTime > 0
-      ? Number(latest.difficulty) / avgBlockTime
-      : null;
+    latest && avgBlockTime && avgBlockTime > 0 ? Number(latest.difficulty) / avgBlockTime : null;
 
   const pendingTxs = (mempool?.txs ?? []).slice(0, 8);
 
@@ -70,7 +68,9 @@ function Dashboard() {
           <p className="font-semibold text-foreground">ZCU chain connection unavailable</p>
           <p className="mt-1 text-muted-foreground">
             The explorer cannot reach the ZCU node right now. Automatically checking for recovery.
-            {feed.lastTick > 0 ? " Previously loaded values may be out of date." : " Live values are unavailable—not zero."}
+            {feed.lastTick > 0
+              ? " Previously loaded values may be out of date."
+              : " Live values are unavailable—not zero."}
           </p>
         </div>
       )}

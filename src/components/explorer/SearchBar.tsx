@@ -59,7 +59,10 @@ export function SearchBar({ variant = "header", autoFocus = false }: Props) {
         <input
           autoFocus={autoFocus}
           value={value}
-          onChange={(e) => { setValue(e.target.value); setErr(null); }}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setErr(null);
+          }}
           placeholder="Search block height, block/tx hash, or 0x… address"
           className={
             isHero

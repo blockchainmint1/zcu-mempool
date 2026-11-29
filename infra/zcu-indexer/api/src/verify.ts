@@ -7,7 +7,7 @@
 // is accepted, so a verified contract really is the code that runs.
 
 import type pg from "pg";
-import solc from "solc";
+import { prepareCompilation, bytecodeMatches } from "./compilation.js";
 
 const RPC_URL = process.env["ZCU_RPC_URL"] ?? "https://node-zcu.honest.money";
 const COMPILER_LIST_URL = "https://binaries.soliditylang.org/bin/list.json";
@@ -27,39 +27,13 @@ export interface VerifyInput {
   constructorArguments?: string | null;
 }
 
-export class VerifyError extends Error {}
-
-const compilerCache = new Map<string, unknown>();
-
-function loadCompiler(version: string): Promise<unknown> {
-  const cached = compilerCache.get(version);
-  if (cached) return Promise.resolve(cached);
-
-  return new Promise((resolve, reject) => {
-    // solc-js fetches the release from binaries.soliditylang.org and evaluates
-    // it; the box needs outbound HTTPS for the first use of each version.
-    (solc as unknown as {
-      loadRemoteVersion: (v: string, cb: (err: Error | null, c?: unknown) => void) => void;
-    }).loadRemoteVersion(version, (err, compiler) => {
-      if (err || !compiler) return reject(new VerifyError(`Could not load solc ${version}`));
-      compilerCache.set(version, compiler);
-      resolve(compiler);
-    });
-  });
-}
-
-/**
- * Solidity appends a CBOR metadata blob whose last two bytes give its length.
- * It hashes the source *path* among other things, so two byte-identical
- * contracts can differ there. Strip it before comparing.
- */
-function stripMetadata(code: string): string {
-  const hex = code.replace(/^0x/, "").toLowerCase();
-  if (hex.length < 8) return hex;
-  const len = parseInt(hex.slice(-4), 16);
-  if (!Number.isFinite(len) || len <= 0) return hex;
-  const cut = hex.length - (len + 2) * 2;
-  return cut > 0 ? hex.slice(0, cut) : hex;
+export class VerifyError extends Error {
+  constructor(
+    message: string,
+    readonly status = 400,
+  ) {
+    super(message);
+  }
 }
 
 async function getDeployedCode(address: string): Promise<string> {
@@ -72,6 +46,7 @@ async function getDeployedCode(address: string): Promise<string> {
       method: "eth_getCode",
       params: [address, "latest"],
     }),
+    signal: AbortSignal.timeout(15_000),
   });
   if (!res.ok) throw new VerifyError(`Node returned HTTP ${res.status}`);
   const out = (await res.json()) as { result?: string; error?: { message: string } };
@@ -79,15 +54,26 @@ async function getDeployedCode(address: string): Promise<string> {
   return out.result ?? "0x";
 }
 
+let compilerList: { value: { versions: string[] }; at: number } | null = null;
+let listPending: Promise<{ versions: string[] }> | null = null;
 export async function listCompilers(): Promise<{ versions: string[] }> {
-  const res = await fetch(COMPILER_LIST_URL);
+  if (compilerList && Date.now() - compilerList.at < 3_600_000) return compilerList.value;
+  if (listPending) return listPending;
+  listPending = fetchCompilerList().finally(() => {
+    listPending = null;
+  });
+  return listPending;
+}
+async function fetchCompilerList(): Promise<{ versions: string[] }> {
+  const res = await fetch(COMPILER_LIST_URL, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new VerifyError("Could not fetch the compiler list");
   const list = (await res.json()) as { builds?: { longVersion: string; prerelease?: string }[] };
   const versions = (list.builds ?? [])
     .filter((b) => !b.prerelease)
     .map((b) => "v" + b.longVersion)
     .reverse();
-  return { versions };
+  compilerList = { value: { versions }, at: Date.now() };
+  return compilerList.value;
 }
 
 export async function getContract(pool: Pool, address: string) {
@@ -127,6 +113,14 @@ export async function verifyContract(pool: Pool, input: VerifyInput) {
     throw new VerifyError("Compiler version must look like v0.8.24+commit.e11b9ed9");
   }
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(input.name)) throw new VerifyError("Invalid contract name");
+  if (
+    !Number.isSafeInteger(input.optimizationRuns ?? 200) ||
+    (input.optimizationRuns ?? 200) < 0 ||
+    (input.optimizationRuns ?? 200) > 1_000_000
+  )
+    throw new VerifyError("Invalid optimizer runs");
+  if (!(await listCompilers()).versions.includes(input.compilerVersion))
+    throw new VerifyError("Unknown compiler release");
 
   const existing = await getContract(pool, address);
   if (existing.verified) throw new VerifyError("This contract is already verified");
@@ -134,27 +128,48 @@ export async function verifyContract(pool: Pool, input: VerifyInput) {
   const deployed = await getDeployedCode(address);
   if (!deployed || deployed === "0x") throw new VerifyError("No contract code at that address");
 
-  const settings = {
-    optimizer: { enabled: !!input.optimization, runs: input.optimizationRuns ?? 200 },
-    ...(input.evmVersion ? { evmVersion: input.evmVersion } : {}),
-    outputSelection: { "*": { "*": ["abi", "evm.deployedBytecode.object"] } },
-  };
-
-  const compiler = (await loadCompiler(input.compilerVersion)) as {
-    compile: (input: string) => string;
-  };
-
-  const out = JSON.parse(
-    compiler.compile(
-      JSON.stringify({
-        language: "Solidity",
-        sources: { "contract.sol": { content: input.source } },
-        settings,
-      }),
-    ),
-  ) as {
+  let compilation;
+  try {
+    compilation = prepareCompilation(input);
+  } catch (e) {
+    throw new VerifyError(e instanceof Error ? e.message : "Invalid standard JSON");
+  }
+  const settings = compilation.settings;
+  const response = await fetch(
+    (process.env["VERIFIER_URL"] ?? "http://verifier:8081") + "/compile",
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${process.env["API_TOKEN"] ?? ""}`,
+      },
+      body: JSON.stringify({ version: input.compilerVersion, input: JSON.stringify(compilation) }),
+      signal: AbortSignal.timeout(70_000),
+    },
+  );
+  const result = (await response.json()) as { output?: string; error?: string };
+  if (!response.ok || !result.output)
+    throw new VerifyError(
+      result.error ?? "Compiler unavailable",
+      response.status === 429 ? 429 : 400,
+    );
+  const out = JSON.parse(result.output) as {
     errors?: { severity: string; formattedMessage: string }[];
-    contracts?: Record<string, Record<string, { abi: unknown; evm: { deployedBytecode: { object: string } } }>>;
+    contracts?: Record<
+      string,
+      Record<
+        string,
+        {
+          abi: unknown;
+          evm: {
+            deployedBytecode: {
+              object: string;
+              immutableReferences?: Record<string, { start: number; length: number }[]>;
+            };
+          };
+        }
+      >
+    >;
   };
 
   const fatal = (out.errors ?? []).filter((e) => e.severity === "error");
@@ -162,15 +177,26 @@ export async function verifyContract(pool: Pool, input: VerifyInput) {
     throw new VerifyError("Compilation failed: " + fatal.map((e) => e.formattedMessage).join("\n"));
   }
 
-  const compiled = out.contracts?.["contract.sol"]?.[input.name];
+  const matches = Object.values(out.contracts ?? {}).flatMap((contracts) =>
+    contracts[input.name] ? [contracts[input.name]] : [],
+  );
+  if (matches.length > 1) throw new VerifyError("Contract name is ambiguous across source files");
+  const compiled = matches[0];
   if (!compiled) {
-    const found = Object.keys(out.contracts?.["contract.sol"] ?? {}).join(", ") || "none";
+    const found =
+      Object.values(out.contracts ?? {})
+        .flatMap((contracts) => Object.keys(contracts))
+        .join(", ") || "none";
     throw new VerifyError(`Contract "${input.name}" not found in source (found: ${found})`);
   }
 
-  const want = stripMetadata(compiled.evm.deployedBytecode.object);
-  const got = stripMetadata(deployed);
-  if (!want || want !== got) {
+  if (
+    !bytecodeMatches(
+      compiled.evm.deployedBytecode.object,
+      deployed,
+      compiled.evm.deployedBytecode.immutableReferences,
+    )
+  ) {
     throw new VerifyError(
       "Bytecode does not match the deployed contract. Check the compiler version, optimizer setting and runs.",
     );
@@ -186,9 +212,9 @@ export async function verifyContract(pool: Pool, input: VerifyInput) {
       address,
       input.name,
       input.compilerVersion,
-      input.evmVersion ?? null,
-      !!input.optimization,
-      input.optimizationRuns ?? null,
+      typeof settings["evmVersion"] === "string" ? settings["evmVersion"] : null,
+      !!(settings["optimizer"] as { enabled?: boolean } | undefined)?.enabled,
+      (settings["optimizer"] as { runs?: number } | undefined)?.runs ?? null,
       input.license ?? null,
       input.source,
       JSON.stringify(compiled.abi),

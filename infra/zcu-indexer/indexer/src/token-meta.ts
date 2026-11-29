@@ -8,8 +8,7 @@
 import { pool } from "./db.js";
 import { rpc } from "./rpc.js";
 
-const TRANSFER_TOPIC =
-  "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 
 // keccak selectors for the ERC-20/721 metadata getters.
 const SEL = {
@@ -17,7 +16,8 @@ const SEL = {
   symbol: "0x95d89b41",
   decimals: "0x313ce567",
   totalSupply: "0x18160ddd",
-  supportsInterface721: "0x01ffc9a780ac58cd00000000000000000000000000000000000000000000000000000000",
+  supportsInterface721:
+    "0x01ffc9a780ac58cd00000000000000000000000000000000000000000000000000000000",
 } as const;
 
 const MAX_ATTEMPTS = 5;
@@ -40,14 +40,18 @@ function decodeString(hex: string | null): string | null {
     const len = Number(BigInt("0x" + body.slice(64, 128)));
     if (len > 0 && len <= 1024 && body.length >= 128 + len * 2) {
       const bytes = Buffer.from(body.slice(128, 128 + len * 2), "hex");
-      const s = bytes.toString("utf8").replace(/\u0000+$/, "").trim();
+      const s = bytes.toString("utf8").split(String.fromCharCode(0)).join("").trim();
       if (s) return s;
     }
   }
 
   // bytes32 (older tokens like MKR return a fixed-width name).
   if (body.length === 64) {
-    const s = Buffer.from(body, "hex").toString("utf8").replace(/\u0000+/g, "").trim();
+    const s = Buffer.from(body, "hex")
+      .toString("utf8")
+      .split(String.fromCharCode(0))
+      .join("")
+      .trim();
     if (s) return s;
   }
 

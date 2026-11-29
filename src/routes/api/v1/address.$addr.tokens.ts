@@ -1,3 +1,4 @@
+import { intParam } from "@/lib/api/params";
 import { createFileRoute } from "@tanstack/react-router";
 import { optionsHandler, jsonResponse, errorResponse } from "@/lib/api/cors";
 import { getAddressTokenTransfers, indexerConfigured } from "@/lib/zcu/indexer";
@@ -15,11 +16,8 @@ export const Route = createFileRoute("/api/v1/address/$addr/tokens")({
         }
 
         const url = new URL(request.url);
-        const page = Math.max(1, Number(url.searchParams.get("page") ?? 1) || 1);
-        const pageSize = Math.min(
-          100,
-          Math.max(1, Number(url.searchParams.get("pageSize") ?? 25) || 25),
-        );
+        const page = intParam(url.searchParams.get("page"), 1, 1, 100_000);
+        const pageSize = intParam(url.searchParams.get("pageSize"), 25, 1, 100);
 
         const data = await getAddressTokenTransfers(params.addr, page, pageSize);
         if (!data) return errorResponse("Indexer unavailable", 503);

@@ -60,7 +60,6 @@ export const zcu = {
   richlist: (limit = 100, offset = 0) =>
     get<ZcuRichlist>(`/richlist?limit=${limit}&offset=${offset}`),
 
-
   // tokens + contracts (indexer-backed)
   tokens: (page = 1, pageSize = 50) =>
     get<ZcuTokenList>(`/tokens?page=${page}&pageSize=${pageSize}`),

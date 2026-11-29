@@ -48,6 +48,8 @@ services:
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-zcu}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-zcu_index}
       API_TOKEN: ${API_TOKEN:?API_TOKEN is required}
+      ZCU_RPC_URL: ${ZCU_RPC_URL:-https://node-zcu.honest.money}
+      VERIFIER_URL: http://verifier:8081
       PORT: 8080
     expose:
       - "8080"
@@ -61,6 +63,26 @@ services:
       options:
         max-size: "10m"
         max-file: "5"
+
+  verifier:
+    build: ./api
+    command: ["node", "dist/compiler-service.js"]
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 64
+    read_only: true
+    tmpfs:
+      - /tmp:size=32m
+    environment:
+      API_TOKEN: ${API_TOKEN:?API_TOKEN is required}
+    expose:
+      - "8081"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   nginx:
     image: nginx:1.27-alpine

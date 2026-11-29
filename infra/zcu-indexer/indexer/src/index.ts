@@ -4,7 +4,8 @@
 // When caught up, sleep POLL_MS. Balance refresh runs on its own cadence.
 
 import { waitForDb, getIndexState, getStoredBlockHash, rollbackToHeight, pool } from "./db.js";
-import { getTipHeight, getBlocks, RPC_URL, type RawBlock } from "./rpc.js";
+import { getTipHeight, getBlocks, RPC_URL } from "./rpc.js";
+import { reorgTarget } from "./integrity.js";
 import { indexRange } from "./index-range.js";
 import { refreshBalances } from "./balances.js";
 import { migrate } from "./migrate.js";
@@ -36,25 +37,17 @@ async function resolveReorg(lastIndexed: number): Promise<number> {
 
   const chain = await getBlocks(heights);
 
-  for (let i = 0; i < heights.length; i++) {
-    const height = heights[i]!;
-    const onChain = chain[i] as RawBlock | null;
-    if (!onChain) continue;
-    const stored = await getStoredBlockHash(height);
-    if (stored && stored === onChain.hash) {
-      if (height !== lastIndexed) {
-        log(`reorg detected: rolling back from ${lastIndexed} to ${height}`);
-        await rollbackToHeight(height);
-      }
-      return height;
-    }
+  const stored = await Promise.all(heights.map(getStoredBlockHash));
+  const target = reorgTarget(heights, stored, chain);
+  if (target == null)
+    throw new Error(
+      "Cannot confirm a common ancestor; keeping checkpoint and waiting for the node",
+    );
+  if (target !== lastIndexed) {
+    log(`confirmed reorg: rolling back from ${lastIndexed} to ${target}`);
+    await rollbackToHeight(target);
   }
-
-  // Divergence deeper than REORG_DEPTH — roll back the whole window and
-  // let the normal loop re-index it.
-  log(`deep reorg: rolling back to ${start}`);
-  await rollbackToHeight(start);
-  return start;
+  return target;
 }
 
 async function syncOnce(): Promise<boolean> {
@@ -154,4 +147,3 @@ main().catch((e) => {
   console.error("fatal:", e);
   process.exit(1);
 });
-

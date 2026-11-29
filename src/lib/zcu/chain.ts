@@ -3,6 +3,7 @@
 // place.
 
 import { rpc, rpcBatch, hexToNumber, hexToBigInt, toHexQuantity, RpcError } from "./rpc";
+import { validBlockId } from "../api/params";
 import type {
   ZcuAddress,
   ZcuBlock,
@@ -164,13 +165,10 @@ export async function getChainInfo(): Promise<ZcuChainInfo> {
 
 /** Accepts a decimal height, a 0x block hash, or "latest". */
 export async function getBlock(id: string, withTxs = false): Promise<ZcuBlock | null> {
+  if (!validBlockId(id)) throw new RpcError(400, "Invalid block id");
   const isHash = /^0x[0-9a-fA-F]{64}$/.test(id);
   const method = isHash ? "eth_getBlockByHash" : "eth_getBlockByNumber";
-  const key = isHash
-    ? id
-    : id === "latest"
-      ? "latest"
-      : toHexQuantity(Number(id));
+  const key = isHash ? id : id === "latest" ? "latest" : toHexQuantity(Number(id));
   const raw = await rpc<RawBlock | null>(method, [key, withTxs]);
   return raw ? mapBlock(raw) : null;
 }
@@ -180,6 +178,9 @@ export async function getBlock(id: string, withTxs = false): Promise<ZcuBlock | 
  * `startHeight`. One batched round-trip regardless of count.
  */
 export async function getRecentBlocks(count = 15, startHeight?: number): Promise<ZcuBlock[]> {
+  count = Number.isSafeInteger(count) ? Math.min(501, Math.max(1, count)) : 15;
+  if (startHeight != null && (!Number.isSafeInteger(startHeight) || startHeight < 0))
+    throw new RpcError(400, "Invalid block height");
   const tip = startHeight ?? (await getTipHeight());
   const heights: number[] = [];
   for (let h = tip; h > tip - count && h >= 0; h--) heights.push(h);
@@ -195,6 +196,7 @@ export async function getRecentBlocks(count = 15, startHeight?: number): Promise
 
 /** Full transaction list for a block, with receipts resolved. */
 export async function getBlockTxs(id: string): Promise<{ block: ZcuBlock; txs: ZcuTx[] } | null> {
+  if (!validBlockId(id)) throw new RpcError(400, "Invalid block id");
   const isHash = /^0x[0-9a-fA-F]{64}$/.test(id);
   const method = isHash ? "eth_getBlockByHash" : "eth_getBlockByNumber";
   const key = isHash ? id : id === "latest" ? "latest" : toHexQuantity(Number(id));
@@ -322,8 +324,14 @@ export async function getMempool(): Promise<ZcuMempool> {
   }
 
   return {
-    pending: status?.pending != null ? hexToNumber(status.pending) : txs.filter((t) => t.state === "pending").length,
-    queued: status?.queued != null ? hexToNumber(status.queued) : txs.filter((t) => t.state === "queued").length,
+    pending:
+      status?.pending != null
+        ? hexToNumber(status.pending)
+        : txs.filter((t) => t.state === "pending").length,
+    queued:
+      status?.queued != null
+        ? hexToNumber(status.queued)
+        : txs.filter((t) => t.state === "queued").length,
     txs: txs.slice(0, 200),
     buckets,
   };

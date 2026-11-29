@@ -1,5 +1,5 @@
 export interface Endpoint {
-  method: "GET" | "RPC";
+  method: "GET" | "POST" | "RPC";
   path: string;
   summary: string;
   example?: string; // example JSON response (string, may be truncated)
@@ -73,8 +73,62 @@ export const REST_GROUPS: EndpointGroup[] = [
         method: "GET",
         path: "/api/v1/address/:addr",
         summary:
-          "Balance in wei, outbound transaction count (nonce), and whether the address holds contract code.",
-        example: `{\n  "address": "0x…",\n  "balance": "412500000000000000000",\n  "nonce": 17,\n  "isContract": false,\n  "codeSize": 0\n}`,
+          "Live balance and nonce, contract-code status, and indexed sent/received history. History availability is explicit during indexer outages. Supports page and pageSize (max 100).",
+        example: `{\n  "address": "0x…",\n  "balance": "412500000000000000000",\n  "nonce": 17,\n  "isContract": false,\n  "codeSize": 0,\n  "history": { "available": true, "page": 1, "pageSize": 25, "total": 17, "totalPages": 1, "transactions": [] }\n}`,
+      },
+      {
+        method: "GET",
+        path: "/api/v1/address/:addr/tokens?page=1&pageSize=25",
+        summary:
+          "Indexed token transfers, including token decimals and symbol when known. ERC-20 values remain decimal base-unit strings; ERC-721 entries carry tokenId.",
+      },
+    ],
+  },
+  {
+    id: "history-tokens",
+    title: "History, tokens & contracts",
+    description:
+      "Historical reads require the dedicated indexer. An unavailable indexer returns a non-cacheable error, not invented empty results.",
+    endpoints: [
+      {
+        method: "GET",
+        path: "/api/v1/block-times?window=7d",
+        summary:
+          "Average, fastest and slowest block times and bucketed history. window: 1d, 7d, or 30d; mode=blocks returns recent per-block intervals.",
+      },
+      {
+        method: "GET",
+        path: "/api/v1/richlist?limit=100&offset=0",
+        summary:
+          "Indexed ZCU holders, balances, shares and transaction counts. limit max 500; balances refresh independently of block history.",
+      },
+      {
+        method: "GET",
+        path: "/api/v1/tokens?page=1&pageSize=50",
+        summary: "Discovered tokens, metadata and transfer counts. pageSize max 100.",
+      },
+      {
+        method: "GET",
+        path: "/api/v1/token/:addr?page=1&pageSize=25&holders=25",
+        summary:
+          "Token metadata, transfer history and ranked holders. holders max 200. Truncation flags identify bounded holder scans.",
+      },
+      {
+        method: "GET",
+        path: "/api/v1/contract/:addr",
+        summary:
+          "Verification status; verified contracts include public source, compiler settings, ABI, licence and verification date.",
+      },
+      {
+        method: "GET",
+        path: "/api/v1/verify",
+        summary: "Available stable Solidity compiler releases.",
+      },
+      {
+        method: "POST",
+        path: "/api/v1/verify",
+        summary:
+          "Submit address, name, compilerVersion and source (Solidity or standard JSON). Source max 500 KB, total JSON max 1 MB. Optional optimizer settings, licence and constructor arguments. One isolated compilation at a time; busy submissions return 429 and can be retried.",
       },
     ],
   },
@@ -86,8 +140,7 @@ export const REST_GROUPS: EndpointGroup[] = [
       {
         method: "GET",
         path: "/api/v1/mempool",
-        summary:
-          "Txpool counts, a capped list of pending transactions, and a gas-price histogram.",
+        summary: "Txpool counts, a capped list of pending transactions, and a gas-price histogram.",
         example: `{\n  "pending": 3,\n  "queued": 0,\n  "txs": [ { "hash": "0x…", "gasPrice": "1000000000", "state": "pending" } ],\n  "buckets": [ { "minGwei": 1, "maxGwei": 1, "count": 3, "gasTotal": 63000 } ]\n}`,
       },
     ],

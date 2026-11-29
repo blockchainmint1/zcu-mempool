@@ -49,8 +49,8 @@ function TokensPage() {
         </span>
         <h1 className="font-display text-2xl">Tokens</h1>
         <p className="text-sm text-muted-foreground max-w-2xl">
-          Discovered from Transfer events on chain — no registry, no allowlist.
-          Anything that emits a standard transfer shows up here automatically.
+          Discovered from Transfer events on chain — no registry, no allowlist. Anything that emits
+          a standard transfer shows up here automatically.
         </p>
       </header>
 

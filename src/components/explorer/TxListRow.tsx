@@ -12,7 +12,9 @@ export function TxListRow({ tx }: { tx: ZcuTx }) {
       className="block surface-2 border border-border rounded-md px-3 py-2.5 hover:border-primary/60 transition-colors"
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="font-mono text-xs truncate text-foreground">{shortHash(tx.hash, 14, 14)}</div>
+        <div className="font-mono text-xs truncate text-foreground">
+          {shortHash(tx.hash, 14, 14)}
+        </div>
         <div className="flex items-center gap-2 flex-shrink-0">
           {isCreation && (
             <span className="px-1.5 py-0.5 rounded-sm bg-accent/20 text-accent text-[10px] uppercase font-semibold">
@@ -38,9 +40,7 @@ export function TxListRow({ tx }: { tx: ZcuTx }) {
           {" · "}
           {formatGwei(tx.gasPrice)}
         </span>
-        <span className="flex-shrink-0">
-          {tx.timestamp ? timeAgo(tx.timestamp) : "pending"}
-        </span>
+        <span className="flex-shrink-0">{tx.timestamp ? timeAgo(tx.timestamp) : "pending"}</span>
       </div>
     </Link>
   );

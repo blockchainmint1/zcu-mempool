@@ -85,10 +85,22 @@ export function BlockTimeChart() {
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 border-b border-border">
-        <Metric label="Avg block time" value={query.data ? formatDuration(query.data.avgBlockTimeSec) : "—"} accent />
+        <Metric
+          label="Avg block time"
+          value={query.data ? formatDuration(query.data.avgBlockTimeSec) : "—"}
+          accent
+        />
         <Metric label="Target time" value={formatDuration(target)} />
-        <Metric label={`Slowest (${WINDOW_LABEL[window]})`} value={query.data ? formatDuration(query.data.slowestSec) : "—"} warning />
-        <Metric label={`Fastest (${WINDOW_LABEL[window]})`} value={query.data ? formatDuration(query.data.fastestSec) : "—"} accent />
+        <Metric
+          label={`Slowest (${WINDOW_LABEL[window]})`}
+          value={query.data ? formatDuration(query.data.slowestSec) : "—"}
+          warning
+        />
+        <Metric
+          label={`Fastest (${WINDOW_LABEL[window]})`}
+          value={query.data ? formatDuration(query.data.fastestSec) : "—"}
+          accent
+        />
       </div>
 
       {query.isLoading && (
@@ -106,8 +118,18 @@ export function BlockTimeChart() {
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={query.data.series} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="timestamp" tickFormatter={formatTick} stroke="var(--color-muted-foreground)" fontSize={10} />
-              <YAxis stroke="var(--color-muted-foreground)" fontSize={10} tickFormatter={formatDuration} width={48} />
+              <XAxis
+                dataKey="timestamp"
+                tickFormatter={formatTick}
+                stroke="var(--color-muted-foreground)"
+                fontSize={10}
+              />
+              <YAxis
+                stroke="var(--color-muted-foreground)"
+                fontSize={10}
+                tickFormatter={formatDuration}
+                width={48}
+              />
               <Tooltip
                 contentStyle={{
                   background: "var(--color-popover)",
@@ -135,7 +157,9 @@ export function BlockTimeChart() {
                 {query.data.series.map((point, index) => (
                   <Cell
                     key={`${point.timestamp}-${index}`}
-                    fill={point.avg > slowThreshold ? "var(--color-primary)" : "var(--color-accent)"}
+                    fill={
+                      point.avg > slowThreshold ? "var(--color-primary)" : "var(--color-accent)"
+                    }
                     fillOpacity={point.avg > slowThreshold ? 0.85 : 0.55}
                   />
                 ))}

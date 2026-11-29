@@ -6,9 +6,9 @@
 // MAX_TRANSFERS cap keeps it bounded if a token ever gets very busy.
 
 import type pg from "pg";
+import { holderCache } from "./holder-cache.js";
 
-export const TRANSFER_TOPIC =
-  "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+export const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
 
 const MAX_TRANSFERS = 200_000;
 const ZERO = "0x0000000000000000000000000000000000000000";
@@ -94,7 +94,20 @@ export async function tokenList(pool: Pool, page: number, pageSize: number) {
 }
 
 /** Full holder set for a token, derived from its transfer log. */
+const cachedHolders = holderCache<{
+  holders: [string, bigint][];
+  transfersScanned: number;
+  truncated: boolean;
+}>(4);
 async function computeHolders(pool: Pool, token: string, isNft: boolean) {
+  const { rows } = await pool.query<{ hash: string | null }>(
+    "SELECT last_indexed_hash AS hash FROM index_state WHERE id = 1",
+  );
+  // Fork identity, not just height, prevents reorgs serving old holder sets.
+  const revision = `${rows[0]?.hash ?? "empty"}:${isNft}`;
+  return cachedHolders(token, revision, () => scanHolders(pool, token, isNft));
+}
+async function scanHolders(pool: Pool, token: string, isNft: boolean) {
   const { rows } = await pool.query(
     `SELECT topic1, topic2, topic3, data
        FROM logs

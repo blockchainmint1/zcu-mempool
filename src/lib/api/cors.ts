@@ -6,26 +6,30 @@ export const CORS_HEADERS = {
 } as const;
 
 export function jsonResponse(body: unknown, init: ResponseInit = {}): Response {
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    "Cache-Control": "public, max-age=10, s-maxage=10",
+    ...CORS_HEADERS,
+  });
+  new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+  if ((init.status ?? 200) >= 400) headers.set("Cache-Control", "no-store");
   return new Response(JSON.stringify(body), {
     ...init,
-    headers: {
-      "Content-Type": "application/json",
-      "Cache-Control": "public, max-age=10, s-maxage=10",
-      ...CORS_HEADERS,
-      ...(init.headers || {}),
-    },
+    headers,
   });
 }
 
 export function textResponse(body: string, init: ResponseInit = {}): Response {
+  const headers = new Headers({
+    "Content-Type": "text/plain; charset=utf-8",
+    "Cache-Control": "public, max-age=10, s-maxage=10",
+    ...CORS_HEADERS,
+  });
+  new Headers(init.headers).forEach((value, key) => headers.set(key, value));
+  if ((init.status ?? 200) >= 400) headers.set("Cache-Control", "no-store");
   return new Response(body, {
     ...init,
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "public, max-age=10, s-maxage=10",
-      ...CORS_HEADERS,
-      ...(init.headers || {}),
-    },
+    headers,
   });
 }
 

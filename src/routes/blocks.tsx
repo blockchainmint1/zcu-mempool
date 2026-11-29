@@ -22,6 +22,8 @@ export const Route = createFileRoute("/blocks")({
       { name: "description", content: DESC },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: BlocksPage,
@@ -93,7 +95,10 @@ function BlocksPage() {
                       {formatNumber(b.number)}
                     </Link>
                   </td>
-                  <td className="px-3 py-2 text-muted-foreground" title={new Date(b.timestamp * 1000).toLocaleString()}>
+                  <td
+                    className="px-3 py-2 text-muted-foreground"
+                    title={new Date(b.timestamp * 1000).toLocaleString()}
+                  >
                     {timeAgo(b.timestamp)}
                   </td>
                   <td className="px-3 py-2">{b.txCount}</td>
@@ -111,9 +116,13 @@ function BlocksPage() {
                     {formatGas(b.gasUsed)}{" "}
                     <span className="text-muted-foreground">({util.toFixed(0)}%)</span>
                   </td>
-                  <td className="px-3 py-2">{b.baseFeePerGas ? formatGwei(b.baseFeePerGas) : "—"}</td>
+                  <td className="px-3 py-2">
+                    {b.baseFeePerGas ? formatGwei(b.baseFeePerGas) : "—"}
+                  </td>
                   <td className="px-3 py-2">{b.feesWei ? formatZcu(b.feesWei, " ZCU", 5) : "—"}</td>
-                  <td className="px-3 py-2 text-muted-foreground">{(b.size / 1024).toFixed(1)} kB</td>
+                  <td className="px-3 py-2 text-muted-foreground">
+                    {(b.size / 1024).toFixed(1)} kB
+                  </td>
                 </tr>
               );
             })}

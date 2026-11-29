@@ -24,6 +24,8 @@ export const Route = createFileRoute("/block/$hash")({
         { name: "description", content: desc },
         { property: "og:title", content: title },
         { property: "og:description", content: desc },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
       ],
     };
   },
@@ -49,14 +51,20 @@ function BlockPage() {
   });
 
   if (q.isLoading) {
-    return <div className="max-w-5xl mx-auto px-4 py-16 text-sm text-muted-foreground">Loading block…</div>;
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-16 text-sm text-muted-foreground">
+        Loading block…
+      </div>
+    );
   }
   if (q.isError || !q.data) {
     return (
       <div className="max-w-5xl mx-auto px-4 py-16 space-y-3">
         <h1 className="font-display text-xl">Block not found</h1>
         <p className="text-sm text-muted-foreground font-mono break-all">{hash}</p>
-        <Link to="/blocks" className="text-primary text-sm hover:underline">← All blocks</Link>
+        <Link to="/blocks" className="text-primary text-sm hover:underline">
+          ← All blocks
+        </Link>
       </div>
     );
   }
@@ -72,11 +80,19 @@ function BlockPage() {
         <div className="font-mono text-xs text-muted-foreground break-all">{b.hash}</div>
         <div className="flex gap-3 text-xs font-mono pt-1">
           {b.number > 0 && (
-            <Link to="/block/$hash" params={{ hash: String(b.number - 1) }} className="text-primary hover:underline">
+            <Link
+              to="/block/$hash"
+              params={{ hash: String(b.number - 1) }}
+              className="text-primary hover:underline"
+            >
               ← prev
             </Link>
           )}
-          <Link to="/block/$hash" params={{ hash: String(b.number + 1) }} className="text-primary hover:underline">
+          <Link
+            to="/block/$hash"
+            params={{ hash: String(b.number + 1) }}
+            className="text-primary hover:underline"
+          >
             next →
           </Link>
         </div>
@@ -84,11 +100,18 @@ function BlockPage() {
 
       <div className="grid md:grid-cols-2 gap-4">
         <div className="rounded-md surface-2 border border-border divide-y divide-border font-mono text-xs">
-          <Row label="Timestamp" value={`${formatDateTime(b.timestamp)} (${timeAgo(b.timestamp)})`} />
+          <Row
+            label="Timestamp"
+            value={`${formatDateTime(b.timestamp)} (${timeAgo(b.timestamp)})`}
+          />
           <Row
             label="Miner"
             value={
-              <Link to="/address/$addr" params={{ addr: b.miner }} className="text-primary hover:underline">
+              <Link
+                to="/address/$addr"
+                params={{ addr: b.miner }}
+                className="text-primary hover:underline"
+              >
                 {b.miner}
               </Link>
             }
@@ -107,7 +130,11 @@ function BlockPage() {
           <Row
             label="Parent"
             value={
-              <Link to="/block/$hash" params={{ hash: b.parentHash }} className="text-primary hover:underline">
+              <Link
+                to="/block/$hash"
+                params={{ hash: b.parentHash }}
+                className="text-primary hover:underline"
+              >
                 {shortAddr(b.parentHash)}
               </Link>
             }
@@ -130,7 +157,9 @@ function BlockPage() {
           </div>
         ) : (
           <div className="space-y-2">
-            {txs.map((t) => <TxListRow key={t.hash} tx={t} />)}
+            {txs.map((t) => (
+              <TxListRow key={t.hash} tx={t} />
+            ))}
           </div>
         )}
       </section>

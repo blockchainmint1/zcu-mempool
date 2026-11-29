@@ -40,14 +40,14 @@ export function Block3D({
   const halfD = depth / 2;
   const halfS = size / 2;
 
-  const containerStyle: CSSProperties = {
+  const containerStyle: CSSProperties & { "--c": string; "--empty": string } = {
     width: size,
     height: size,
     position: "relative",
     transformStyle: "preserve-3d",
     transform: `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale(${scale})`,
-    ["--c" as any]: color,
-    ["--empty" as any]: `${emptyPct}%`,
+    "--c": color,
+    "--empty": `${emptyPct}%`,
   };
 
   const faceBase: CSSProperties = {

@@ -49,9 +49,8 @@ function RichlistPage() {
         </span>
         <h1 className="font-display text-2xl">Richlist</h1>
         <p className="text-sm text-muted-foreground max-w-2xl">
-          Every address the indexer has seen, ranked by ZCU balance. Shares are
-          measured against indexed supply — the sum of balances across known
-          addresses — not a fixed max supply.
+          Every address the indexer has seen, ranked by ZCU balance. Shares are measured against
+          indexed supply — the sum of balances across known addresses — not a fixed max supply.
         </p>
       </header>
 
@@ -75,9 +74,7 @@ function RichlistPage() {
         {q.isLoading ? (
           <p className="py-8 text-center text-sm text-muted-foreground">Loading…</p>
         ) : holders.length === 0 ? (
-          <p className="py-8 text-center text-sm text-muted-foreground">
-            No holders indexed yet.
-          </p>
+          <p className="py-8 text-center text-sm text-muted-foreground">No holders indexed yet.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs font-mono">
@@ -121,7 +118,9 @@ function RichlistPage() {
             </table>
 
             <div className="flex items-center justify-between pt-3 text-xs font-mono text-muted-foreground">
-              <span>Ranks {(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + holders.length}</span>
+              <span>
+                Ranks {(page - 1) * PAGE_SIZE + 1}–{(page - 1) * PAGE_SIZE + holders.length}
+              </span>
               <div className="flex gap-2">
                 <button
                   type="button"

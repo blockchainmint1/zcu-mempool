@@ -9,6 +9,14 @@ import { handle, RpcFault, getTip, statusFor } from "./methods.js";
 import { operationalStats, refreshScripthashMap } from "./db.js";
 import { startFeeWarmer } from "./fees.js";
 import { mempoolSnapshotStats, startMempoolWatcher } from "./mempool.js";
+import {
+  MAX_BATCH,
+  MAX_PENDING_LINES,
+  MAX_CLIENTS,
+  MAX_SUBSCRIPTIONS,
+  BATCH_CONCURRENCY,
+  mapBounded,
+} from "./limits.js";
 
 const TCP_PORT = Number(process.env.TCP_PORT ?? 50001);
 const TLS_PORT = Number(process.env.TLS_PORT ?? 50002);
@@ -32,6 +40,8 @@ interface Client {
   scripthashSubs: Map<string, string | null>;
   /** Client name from server.version, e.g. "TXC Wallet" or "healthcheck". */
   name?: string;
+  pendingLines: number;
+  work: Promise<void>;
 }
 
 /** Docker's own probe — never worth tracing. */
@@ -47,7 +57,6 @@ function summarize(result: unknown): string {
   return s.length > 60 ? `${s.slice(0, 60)}…` : s;
 }
 
-
 const clients = new Set<Client>();
 let requestCount = 0;
 let errorCount = 0;
@@ -57,6 +66,10 @@ let lastMapStats = { scanned: 0, total: 0, ms: 0 };
 
 function send(c: Client, payload: unknown): void {
   if (c.socket.destroyed) return;
+  if (c.socket.writableLength > 2 * 1024 * 1024) {
+    c.socket.destroy();
+    return;
+  }
   c.socket.write(JSON.stringify(payload) + "\n");
 }
 
@@ -101,6 +114,9 @@ async function handleOne(req: Record<string, unknown>, c: Client): Promise<unkno
     if (method === "blockchain.headers.subscribe") c.headersSub = true;
     if (method === "blockchain.scripthash.subscribe") {
       const sh = String(params[0] ?? "").toLowerCase();
+      if (!/^[0-9a-f]{64}$/.test(sh)) throw new RpcFault(1, "invalid scripthash");
+      if (!c.scripthashSubs.has(sh) && c.scripthashSubs.size >= MAX_SUBSCRIPTIONS)
+        throw new RpcFault(1, "Subscription limit reached");
       const status = statusFor(sh);
       c.scripthashSubs.set(sh, status);
       if (trace) {
@@ -136,7 +152,6 @@ async function handleOne(req: Record<string, unknown>, c: Client): Promise<unkno
     );
     return { jsonrpc: "2.0", id, error: { code: fault.code, message: fault.message } };
   }
-
 }
 
 async function onLine(line: string, c: Client): Promise<void> {
@@ -152,12 +167,12 @@ async function onLine(line: string, c: Client): Promise<void> {
   // Batch requests: electrum-client uses these heavily (getHistoryBatch,
   // listunspentBatch, transaction.getBatch) — the reply must be an array.
   if (Array.isArray(parsed)) {
-    if (parsed.length === 0) {
+    if (parsed.length === 0 || parsed.length > MAX_BATCH) {
       send(c, { jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid Request" } });
       return;
     }
-    const out = await Promise.all(
-      parsed.map((r) => handleOne(r as Record<string, unknown>, c)),
+    const out = await mapBounded(parsed, BATCH_CONCURRENCY, (r) =>
+      handleOne(r as Record<string, unknown>, c),
     );
     send(c, out);
     return;
@@ -166,14 +181,21 @@ async function onLine(line: string, c: Client): Promise<void> {
 }
 
 function attach(socket: net.Socket, transport: "tcp" | "tls"): void {
+  if (clients.size >= MAX_CLIENTS) {
+    socket.destroy();
+    return;
+  }
   socket.setNoDelay(true);
   socket.setKeepAlive(true, 30_000);
+  socket.setTimeout(10 * 60_000, () => socket.destroy());
   const c: Client = {
     socket,
     buf: "",
     transport,
     headersSub: false,
     scripthashSubs: new Map(),
+    pendingLines: 0,
+    work: Promise.resolve(),
   };
   clients.add(c);
 
@@ -200,15 +222,27 @@ function attach(socket: net.Socket, transport: "tcp" | "tls"): void {
     while ((nl = c.buf.indexOf("\n")) >= 0) {
       const line = c.buf.slice(0, nl);
       c.buf = c.buf.slice(nl + 1);
-      void onLine(line, c).catch((e) => {
-        errorCount++;
-        console.error("[electrum] request dispatch failed:", (e as Error).message);
-        send(c, {
-          jsonrpc: "2.0",
-          id: null,
-          error: { code: -32603, message: "Internal error" },
+      if (c.pendingLines >= MAX_PENDING_LINES) {
+        socket.destroy();
+        return;
+      }
+      c.pendingLines++;
+      c.work = c.work
+        .then(async () => {
+          if (!socket.destroyed) await onLine(line, c);
+        })
+        .catch((e) => {
+          errorCount++;
+          console.error("[electrum] request dispatch failed:", (e as Error).message);
+          send(c, {
+            jsonrpc: "2.0",
+            id: null,
+            error: { code: -32603, message: "Internal error" },
+          });
+        })
+        .finally(() => {
+          c.pendingLines--;
         });
-      });
     }
   });
   socket.on("error", () => socket.destroy());
@@ -290,20 +324,19 @@ function start(): void {
   startFeeWarmer();
   startMempoolWatcher();
 
-  net.createServer((socket) => attach(socket, "tcp")).listen(TCP_PORT, () =>
-    console.log(`[electrum] TCP listening on ${TCP_PORT}`),
-  );
+  net
+    .createServer((socket) => attach(socket, "tcp"))
+    .listen(TCP_PORT, () => console.log(`[electrum] TCP listening on ${TCP_PORT}`));
 
   if (TLS_CERT && TLS_KEY && fs.existsSync(TLS_CERT) && fs.existsSync(TLS_KEY)) {
-    const tlsServer = tls
-      .createServer(
-        {
-          cert: fs.readFileSync(TLS_CERT),
-          key: fs.readFileSync(TLS_KEY),
-          minVersion: "TLSv1.2",
-        },
-        (socket) => attach(socket, "tls"),
-      );
+    const tlsServer = tls.createServer(
+      {
+        cert: fs.readFileSync(TLS_CERT),
+        key: fs.readFileSync(TLS_KEY),
+        minVersion: "TLSv1.2",
+      },
+      (socket) => attach(socket, "tls"),
+    );
     // The secure-connection callback above runs only after a successful TLS
     // handshake. Log the underlying TCP arrival and handshake failures too so
     // an iOS trust/ATS failure is distinguishable from DNS or firewall trouble.
@@ -313,13 +346,9 @@ function start(): void {
       }
     });
     tlsServer.on("tlsClientError", (error, socket) => {
-      console.warn(
-        `[electrum] TLS handshake failed from ${peerLabel(socket)}: ${error.message}`,
-      );
+      console.warn(`[electrum] TLS handshake failed from ${peerLabel(socket)}: ${error.message}`);
     });
-    tlsServer.listen(TLS_PORT, () =>
-      console.log(`[electrum] TLS listening on ${TLS_PORT}`),
-    );
+    tlsServer.listen(TLS_PORT, () => console.log(`[electrum] TLS listening on ${TLS_PORT}`));
   } else {
     console.warn("[electrum] TLS_CERT/TLS_KEY missing — TLS listener disabled");
   }
@@ -330,7 +359,8 @@ function start(): void {
   setInterval(() => {
     try {
       const stats = operationalStats();
-      const lag = lastTipHeight < 0 ? "unknown" : String(Math.max(0, lastTipHeight - stats.indexerTip));
+      const lag =
+        lastTipHeight < 0 ? "unknown" : String(Math.max(0, lastTipHeight - stats.indexerTip));
       console.log(
         `[electrum] health: index=${stats.indexerTip}, node=${lastTipHeight}, lag=${lag} blocks, ` +
           `mapped=${stats.mappedScripthashes}, ` +
@@ -356,5 +386,13 @@ function start(): void {
 
 start();
 
-process.on("uncaughtException", (e) => console.error("[electrum] uncaught:", e));
-process.on("unhandledRejection", (e) => console.error("[electrum] unhandled:", e));
+process.on("uncaughtException", (e) => {
+  console.error("[electrum] uncaught:", e);
+  process.exitCode = 1;
+  setImmediate(() => process.exit(1));
+});
+process.on("unhandledRejection", (e) => {
+  console.error("[electrum] unhandled:", e);
+  process.exitCode = 1;
+  setImmediate(() => process.exit(1));
+});

@@ -7,7 +7,7 @@
 #
 # Run as root:
 #   sudo -i
-#   curl -fsSL https://raw.githubusercontent.com/blockchainmint1/zcu-mempool/main/infra/zcu-indexer/install.sh | bash
+#   Clone and review an approved commit, then run this script from that checkout.
 #
 # Or, if the repo is already cloned:
 #   sudo bash /opt/zcu-mempool/infra/zcu-indexer/install.sh
@@ -46,19 +46,24 @@ fi
 # Docker must come back on its own after a reboot.
 systemctl enable --now docker
 
-say "Fetching the repo"
+say "Using a pinned repo revision (no automatic branch pull)"
 if [ -d "$REPO_DIR/.git" ]; then
-  git -C "$REPO_DIR" pull --ff-only
+  DEPLOY_COMMIT="${DEPLOY_COMMIT:-$(git -C "$REPO_DIR" rev-parse HEAD)}"
 elif [ -n "$REPO_URL" ]; then
+  [[ "${DEPLOY_COMMIT:-}" =~ ^[0-9a-f]{40}$ ]] || die "Set DEPLOY_COMMIT to the full approved commit hash before installing"
   git clone "$REPO_URL" "$REPO_DIR"
 else
   die "$REPO_DIR does not exist and REPO_URL was not set"
 fi
+[[ "$DEPLOY_COMMIT" =~ ^[0-9a-f]{40}$ ]] || die "Invalid approved commit hash"
+STAGING="$(mktemp -d)"
+trap 'rm -rf "$STAGING"' EXIT
+git -C "$REPO_DIR" archive "$DEPLOY_COMMIT" infra/zcu-indexer | tar -x -C "$STAGING"
 
 say "Creating $STACK_DIR"
 mkdir -p "$STACK_DIR/data/postgres" "$STACK_DIR/data/certbot/conf" "$STACK_DIR/data/certbot/www"
 rsync -a --exclude '.env' --exclude 'data/' \
-  "$REPO_DIR/infra/zcu-indexer/" "$STACK_DIR/"
+  "$STAGING/infra/zcu-indexer/" "$STACK_DIR/"
 chmod +x "$STACK_DIR"/*.sh
 
 if [ ! -f "$STACK_DIR/.env" ]; then

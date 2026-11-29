@@ -12,7 +12,10 @@ const AUTH = "Basic " + Buffer.from(`${RPC_USER}:${RPC_PASS}`).toString("base64"
 let nextId = 1;
 
 export class RpcError extends Error {
-  constructor(public code: number, message: string) {
+  constructor(
+    public code: number,
+    message: string,
+  ) {
     super(message);
   }
 }
@@ -161,7 +164,6 @@ export function feerateTxcKvbToSatVb(txcPerKvB: number | undefined): number | nu
   // TXC per kvB → sats per kvB → sats per vB
   return (txcPerKvB * 1e8) / 1000;
 }
-
 
 export function voutAddress(v: RpcVout): string | null {
   if (v.scriptPubKey.address) return v.scriptPubKey.address;

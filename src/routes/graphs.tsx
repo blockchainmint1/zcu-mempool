@@ -2,7 +2,15 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  AreaChart,
+  Area,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
 } from "recharts";
 import { zcu } from "@/lib/zcu/api";
 import { formatGas, weiToGwei, formatBytes } from "@/lib/zcu/format";
@@ -24,6 +32,8 @@ export const Route = createFileRoute("/graphs")({
       { name: "description", content: DESC },
       { property: "og:title", content: TITLE },
       { property: "og:description", content: DESC },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary" },
     ],
   }),
   component: GraphsPage,
@@ -75,8 +85,8 @@ function GraphsPage() {
       <header className="space-y-1">
         <h1 className="font-display text-2xl tracking-wide">Graphs</h1>
         <p className="text-sm text-muted-foreground">
-          Derived live from block headers. Windows are measured in blocks
-          because ZCU has no archived time-series yet.
+          Derived live from block headers. Windows are measured in blocks because ZCU has no
+          archived time-series yet.
         </p>
       </header>
 
@@ -142,7 +152,10 @@ function GraphsPage() {
               <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
               <XAxis dataKey="height" {...AXIS} />
               <YAxis {...AXIS} width={40} domain={[0, 100]} />
-              <Tooltip contentStyle={TOOLTIP} formatter={(v: number) => [`${v.toFixed(1)}%`, "used"]} />
+              <Tooltip
+                contentStyle={TOOLTIP}
+                formatter={(v: number) => [`${v.toFixed(1)}%`, "used"]}
+              />
               <Area
                 type="monotone"
                 dataKey="utilization"

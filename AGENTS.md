@@ -3,3 +3,11 @@
 - Historical ZCU analytics must read from the dedicated indexer API and degrade to bounded live-node samples, so explorer pages remain useful during indexer outages.
 - Treat client-disconnected HTTP requests as cancellations rather than application failures, so navigation and refreshes cannot trigger the global error page.
 - Keep feed outage transitions in a tested browser-safe state module, retain last-known values as stale, bound browser requests, and never invalidate other queries after failed polls; an unavailable node must not appear as an empty healthy chain.
+- Commit only contiguous, parent-linked blocks with complete receipts; unknown node data never authorizes rollback, because outages must not corrupt history.
+- Derive rollback address statistics from canonical transactions and miner touches, deduplicating self-transfers; repair existing integrity damage once under a migration lock.
+- Run Solidity compilers in disposable workers inside a separate resource-limited container with a fixed admission gate and timeout; compilation must never block public read queries.
+- Share API input validation and force error responses to no-store; invalid quantities and temporary outages must not become cached healthy results.
+- Cache Electrum headers by canonical block hash and bound socket queues, batches, subscriptions and node concurrency; public wallets must not generate unbounded node work.
+- Key token-holder memoization on checkpoint fork identity with bounded eviction and failed-load removal; cached balances must survive neither reorgs nor failed scans.
+- Deploy archived, pinned commits without automatic branch pulls, back up before integrity migrations, and install recurring renewal and backup jobs; live secrets and data must survive updates.
+- Keep audit regression tests runnable with Bun and exclude infrastructure tests from emitted container code; CI checks the explorer and each independent server package.

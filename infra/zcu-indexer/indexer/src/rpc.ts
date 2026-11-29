@@ -175,9 +175,7 @@ export async function getBalances(addresses: string[]): Promise<(string | null)[
 }
 
 export async function getCodes(addresses: string[]): Promise<(string | null)[]> {
-  return rpcBatch<string>(
-    addresses.map((a) => ({ method: "eth_getCode", params: [a, "latest"] })),
-  );
+  return rpcBatch<string>(addresses.map((a) => ({ method: "eth_getCode", params: [a, "latest"] })));
 }
 
 export { RPC_URL };
