@@ -127,12 +127,23 @@ export interface ZcuBlockTimePoint {
 
 export interface ZcuBlockTimes {
   window: "blocks" | "1d" | "7d" | "30d";
+  requestedWindow?: "blocks" | "1d" | "7d" | "30d";
+  source?: "indexer" | "live-node";
+  fallback?: boolean;
   targetBlockTimeSec: number;
   avgBlockTimeSec: number;
   fastestSec: number;
   slowestSec: number;
   sampledIntervals: number;
   series: ZcuBlockTimePoint[];
+}
+
+export interface ZcuHistoryStatus {
+  available: boolean;
+  tipHeight: number | null;
+  lastIndexedBlock: number | null;
+  lagBlocks: number | null;
+  updatedAt: string | null;
 }
 
 export interface ZcuMiner {

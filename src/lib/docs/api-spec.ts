@@ -92,9 +92,15 @@ export const REST_GROUPS: EndpointGroup[] = [
     endpoints: [
       {
         method: "GET",
+        path: "/api/v1/indexer-status",
+        summary:
+          "History checkpoint and lag relative to the live tip. Unavailable status is explicit; no private server details or row-count scans are exposed.",
+      },
+      {
+        method: "GET",
         path: "/api/v1/block-times?window=7d",
         summary:
-          "Average, fastest and slowest block times and bucketed history. window: 1d, 7d, or 30d; mode=blocks returns recent per-block intervals.",
+          "Average, fastest and slowest block times and bucketed history. window: 1d, 7d, or 30d; mode=blocks returns recent per-block intervals. source and fallback identify coverage: live fallback returns window=blocks and retains requestedWindow, never claiming a full historical window.",
       },
       {
         method: "GET",

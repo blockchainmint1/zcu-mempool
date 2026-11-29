@@ -1,6 +1,5 @@
 export const MAX_BATCH = 50;
 export const BATCH_CONCURRENCY = 8;
-export const MAX_PENDING_LINES = 8;
 export const MAX_CLIENTS = 512;
 export const MAX_SUBSCRIPTIONS = 2000;
 

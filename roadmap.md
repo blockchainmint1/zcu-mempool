@@ -1,5 +1,13 @@
 # Roadmap
 
+## Confirmed audit follow-ups
+
+- [x] R1: separate compiler upload timeout from the 60-second worker deadline; add HTTP regression coverage.
+- [x] R2: bound Electrum pipelined requests with pause/resume backpressure and socket tests.
+- [x] R3/R4/R5: expose history lag separately, report migration impact, and correct fail-closed auth wording.
+- [x] U1/U2/U3/U4: zero-base-fee utilization, explicit sample windows, truthful fallback coverage, singular transaction label.
+- [x] Verify 52 tests and live explorer flows, keep main directly writable, and deliver the auditor handoff.
+
 ## TXC visual comparison
 
 - [x] Compare the current TXC dashboard, charts, block strips, and navigation.

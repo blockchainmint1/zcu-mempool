@@ -432,6 +432,19 @@ const server = http.createServer(async (req, res) => {
 
     if (path === "/stats") return json(res, 200, await stats());
 
+    // Cheap authenticated checkpoint read; do not scan chain tables for browser polling.
+    if (path === "/status") {
+      const { rows } = await pool.query<{ last_indexed_block: number; updated_at: Date }>(
+        "SELECT last_indexed_block, updated_at FROM index_state WHERE id = 1",
+      );
+      const checkpoint = rows[0];
+      if (!checkpoint) return json(res, 503, { error: "Indexer checkpoint unavailable" });
+      return json(res, 200, {
+        lastIndexedBlock: checkpoint.last_indexed_block,
+        updatedAt: checkpoint.updated_at.toISOString(),
+      });
+    }
+
     if (path === "/block-times") {
       const requested = url.searchParams.get("window") ?? "7d";
       if (!(requested in BLOCK_TIME_WINDOWS)) {
@@ -488,7 +501,9 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`zcu-indexer-api listening on :${PORT} (auth ${TOKEN ? "on" : "OFF"})`);
+  console.log(
+    `zcu-indexer-api listening on :${PORT} (${TOKEN ? "authentication enabled" : "authentication unconfigured; protected requests denied"})`,
+  );
 });
 server.requestTimeout = 15_000;
 server.headersTimeout = 10_000;

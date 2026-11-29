@@ -11,6 +11,7 @@ import {
 import appCss from "../styles.css?url";
 import { SearchBar } from "@/components/explorer/SearchBar";
 import { Button } from "@/components/ui/button";
+import { HistoryStatusWarning } from "@/components/explorer/HistoryStatusWarning";
 
 function NotFoundComponent() {
   return (
@@ -316,6 +317,7 @@ function RootComponent() {
       <div className="min-h-screen flex flex-col">
         <Header />
         <main className="flex-1">
+          <HistoryStatusWarning />
           <Outlet />
         </main>
         <Footer />

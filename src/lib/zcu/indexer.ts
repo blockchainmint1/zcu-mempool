@@ -111,14 +111,14 @@ export function indexerConfigured(): boolean {
   return !!process.env["ZCU_INDEXER_URL"];
 }
 
-async function call<T>(path: string): Promise<T | null> {
+async function call<T>(path: string, timeoutMs = DEFAULT_TIMEOUT_MS): Promise<T | null> {
   const base = process.env["ZCU_INDEXER_URL"];
   const token = process.env["ZCU_INDEXER_TOKEN"];
   if (!base) return null;
 
   const url = base.replace(/\/+$/, "") + path;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), DEFAULT_TIMEOUT_MS);
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
 
   try {
     const res = await fetch(url, {
@@ -171,6 +171,20 @@ export function getRichlist(limit = 100, offset = 0): Promise<IndexerRichlist | 
 
 export function getIndexerStats(): Promise<IndexerStats | null> {
   return call<IndexerStats>("/stats");
+}
+
+export async function getIndexerCheckpoint(): Promise<{
+  lastIndexedBlock: number;
+  updatedAt: string | null;
+} | null> {
+  const checkpoint = await call<{ lastIndexedBlock: number; updatedAt: string | null }>(
+    "/status",
+    4000,
+  );
+  if (checkpoint) return checkpoint;
+  // Transitional compatibility with the pre-remediation indexer. Total budget remains eight seconds.
+  const legacy = await call<IndexerStats>("/stats", 4000);
+  return legacy ? { lastIndexedBlock: legacy.lastIndexedBlock, updatedAt: null } : null;
 }
 
 export function getBlockTimes(

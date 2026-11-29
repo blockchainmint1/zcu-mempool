@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { timeAgo, formatGwei, gasColorVar, weiToGwei, formatZcu } from "@/lib/zcu/format";
 import type { ZcuBlock } from "@/lib/zcu/types";
 import { BlockTile } from "./BlockTile";
+import { hasPositiveBaseFee } from "@/lib/zcu/analytics-state";
 
 export function ConfirmedBlocksStrip({
   blocks,
@@ -22,8 +23,11 @@ export function ConfirmedBlocksStrip({
     <div className="flex items-end gap-3 overflow-x-auto py-1 pb-2">
       {items.map((block) => {
         const utilization = block.gasLimit > 0 ? (block.gasUsed / block.gasLimit) * 100 : 0;
+        const positiveFee = hasPositiveBaseFee(block.baseFeePerGas);
         const color = gasColorVar(
-          block.baseFeePerGas ? weiToGwei(block.baseFeePerGas) : utilization / 10,
+          positiveFee && block.baseFeePerGas !== null
+            ? weiToGwei(block.baseFeePerGas)
+            : utilization / 10,
         );
         return (
           <Link
@@ -39,7 +43,7 @@ export function ConfirmedBlocksStrip({
               </div>
               <div className="mt-1 text-[10px] uppercase opacity-80">height</div>
               <div className="mt-2 text-[10px] font-semibold">
-                {block.baseFeePerGas
+                {positiveFee && block.baseFeePerGas !== null
                   ? formatGwei(block.baseFeePerGas)
                   : `${utilization.toFixed(0)}% gas used`}
               </div>

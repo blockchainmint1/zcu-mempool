@@ -7,6 +7,7 @@
 
 import { pool, withTransaction } from "./db.js";
 import { REBUILD_ADDRESS_STATS, DELETE_ORPHAN_ADDRESSES } from "./address-stats.js";
+import { REPAIR_IMPACT_SQL } from "./repair-impact.js";
 
 const STATEMENTS: string[] = [
   `CREATE TABLE IF NOT EXISTS token_meta (
@@ -62,7 +63,11 @@ export async function migrate(): Promise<void> {
       ) SELECT min(height) AS bad_height FROM bad`);
     const bad = rows[0]?.bad_height;
     if (bad != null) {
-      console.warn(`Repairing incomplete history: rewinding to ${Number(bad) - 1}`);
+      const impact = await c.query(REPAIR_IMPACT_SQL, [bad]);
+      const counts = impact.rows[0];
+      console.warn(
+        `Repairing incomplete history: rewinding to ${Number(bad) - 1}; ${counts?.affected_blocks ?? "unknown"} blocks and ${counts?.affected_transactions ?? "unknown"} transactions will be re-indexed. Historical pages remain incomplete until backfill catches up.`,
+      );
       await c.query("DELETE FROM blocks WHERE number >= $1", [bad]);
     }
     await c.query(REBUILD_ADDRESS_STATS, [null]);

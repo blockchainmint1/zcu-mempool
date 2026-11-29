@@ -149,7 +149,11 @@ function Dashboard() {
         <StatTile
           label="Hashrate"
           value={hashrate ? formatHashrate(hashrate) : "—"}
-          hint={avgBlockTime ? `${avgBlockTime.toFixed(1)}s block time · estimated` : undefined}
+          hint={
+            avgBlockTime
+              ? `${avgBlockTime.toFixed(1)}s · ${blocks.length} recent blocks · estimated`
+              : undefined
+          }
         />
       </section>
 

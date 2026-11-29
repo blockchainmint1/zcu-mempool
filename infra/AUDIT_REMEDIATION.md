@@ -29,6 +29,17 @@ deploy Docker services or change the host node configuration automatically.
 | L8 | TEXITcoin redirect points to the existing production explorer. |
 | L9 | Fatal Electrum exceptions terminate nonzero for Docker to restart. |
 
+## Confirmed follow-up review (R1–R5, U1–U4)
+
+- **R1:** upload reception retains 10-second inactivity and 15-second absolute limits; both upload-specific timers end before compilation. The independent 60-second worker deadline, one-job admission, authentication, and disposal remain. HTTP regression tests cover an 11-second silent job and the actual 60-second cutoff.
+- **R2:** eight lines is now a dispatch high-water mark, not a disconnect threshold. Byte-framed input retains at most 4 MiB with a 2 MiB per-line cap, serial dispatch, pause/resume flow control, strict UTF-8, and cleanup on disconnect. Output has a 2 MiB combined buffer/frame cap and a 30-second stalled-write cutoff. Existing batch/subscription/node concurrency limits remain.
+- **R3:** authenticated `/status` reads only the index checkpoint. Explorer `/api/v1/indexer-status` exposes safe checkpoint/lag values and a separate history warning on every page. Older deployed services fall back to `/stats` within an eight-second total indexer budget; newly deployed services avoid row-count scans. No guessed time threshold, external paging destination, or unsafe automatic rollback was added.
+- **R4:** repair logs now report the rewind height, affected blocks and transactions before deletion. The backup-before-repair deployment requirement remains.
+- **R5:** missing-token startup wording explicitly says protected requests are denied; authorization behavior is unchanged.
+- **U1–U4:** zero base fees select tile utilization, estimate sample windows are explicit, live fallback returns `window=blocks` with source/requested-window metadata, and singular transaction counts are grammatical. Live validation additionally found a seven-wei base fee, previously rounded to zero; it now displays as less than 0.0001 gwei. Block-list fees are not fabricated or fetched with extra per-tile receipt work.
+
+The optional compiler-build cache and branch-protection barriers were not added. Main remains directly writable. Follow-up code still requires independent review and separate server deployment; protocol tests do not prove real iOS wallet sends.
+
 ## Still requires operations or owner input
 
 - Deploy these changes separately on the ZCU history box and the TEXITcoin API

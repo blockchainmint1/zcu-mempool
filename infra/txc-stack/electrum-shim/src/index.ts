@@ -5,13 +5,13 @@
 import net from "node:net";
 import tls from "node:tls";
 import fs from "node:fs";
+import { attachLinePipeline } from "./line-pipeline.js";
 import { handle, RpcFault, getTip, statusFor } from "./methods.js";
 import { operationalStats, refreshScripthashMap } from "./db.js";
 import { startFeeWarmer } from "./fees.js";
 import { mempoolSnapshotStats, startMempoolWatcher } from "./mempool.js";
 import {
   MAX_BATCH,
-  MAX_PENDING_LINES,
   MAX_CLIENTS,
   MAX_SUBSCRIPTIONS,
   BATCH_CONCURRENCY,
@@ -30,18 +30,16 @@ const MAP_REFRESH_MS = Number(process.env.MAP_REFRESH_MS ?? 60_000);
 const LOG_REQUESTS = process.env.LOG_REQUESTS === "true";
 const LOG_CONNECTIONS = process.env.LOG_CONNECTIONS !== "false";
 const methodCounts = new Map<string, number>();
-const MAX_LINE = 2 * 1024 * 1024;
 
 interface Client {
   socket: net.Socket;
-  buf: string;
   transport: "tcp" | "tls";
   headersSub: boolean;
   scripthashSubs: Map<string, string | null>;
   /** Client name from server.version, e.g. "TXC Wallet" or "healthcheck". */
   name?: string;
-  pendingLines: number;
-  work: Promise<void>;
+  pipeline?: ReturnType<typeof attachLinePipeline>;
+  writeTimer?: ReturnType<typeof setTimeout>;
 }
 
 /** Docker's own probe — never worth tracing. */
@@ -66,11 +64,15 @@ let lastMapStats = { scanned: 0, total: 0, ms: 0 };
 
 function send(c: Client, payload: unknown): void {
   if (c.socket.destroyed) return;
-  if (c.socket.writableLength > 2 * 1024 * 1024) {
+  const frame = JSON.stringify(payload) + "\n";
+  if (c.socket.writableLength + Buffer.byteLength(frame) > 2 * 1024 * 1024) {
     c.socket.destroy();
     return;
   }
-  c.socket.write(JSON.stringify(payload) + "\n");
+  if (!c.socket.write(frame)) {
+    c.pipeline?.setOutputBlocked(true);
+    if (!c.writeTimer) c.writeTimer = setTimeout(() => c.socket.destroy(), 30_000);
+  }
 }
 
 async function handleOne(req: Record<string, unknown>, c: Client): Promise<unknown> {
@@ -172,7 +174,7 @@ async function onLine(line: string, c: Client): Promise<void> {
       return;
     }
     const out = await mapBounded(parsed, BATCH_CONCURRENCY, (r) =>
-      handleOne(r as Record<string, unknown>, c),
+      c.socket.destroyed ? Promise.resolve(null) : handleOne(r as Record<string, unknown>, c),
     );
     send(c, out);
     return;
@@ -190,12 +192,9 @@ function attach(socket: net.Socket, transport: "tcp" | "tls"): void {
   socket.setTimeout(10 * 60_000, () => socket.destroy());
   const c: Client = {
     socket,
-    buf: "",
     transport,
     headersSub: false,
     scripthashSubs: new Map(),
-    pendingLines: 0,
-    work: Promise.resolve(),
   };
   clients.add(c);
 
@@ -206,47 +205,16 @@ function attach(socket: net.Socket, transport: "tcp" | "tls"): void {
     );
   }
 
-  socket.on("data", (chunk) => {
-    c.buf += chunk.toString("utf8");
-    if (c.buf.length > MAX_LINE) {
-      console.warn(`[electrum] closing client: request exceeded ${MAX_LINE} bytes`);
-      send(c, {
-        jsonrpc: "2.0",
-        id: null,
-        error: { code: -32600, message: "Request too large" },
-      });
-      socket.end();
-      return;
-    }
-    let nl: number;
-    while ((nl = c.buf.indexOf("\n")) >= 0) {
-      const line = c.buf.slice(0, nl);
-      c.buf = c.buf.slice(nl + 1);
-      if (c.pendingLines >= MAX_PENDING_LINES) {
-        socket.destroy();
-        return;
-      }
-      c.pendingLines++;
-      c.work = c.work
-        .then(async () => {
-          if (!socket.destroyed) await onLine(line, c);
-        })
-        .catch((e) => {
-          errorCount++;
-          console.error("[electrum] request dispatch failed:", (e as Error).message);
-          send(c, {
-            jsonrpc: "2.0",
-            id: null,
-            error: { code: -32603, message: "Internal error" },
-          });
-        })
-        .finally(() => {
-          c.pendingLines--;
-        });
-    }
+  c.pipeline = attachLinePipeline(socket, (line) => onLine(line, c));
+  socket.on("drain", () => {
+    if (c.writeTimer) clearTimeout(c.writeTimer);
+    delete c.writeTimer;
+    c.pipeline?.setOutputBlocked(false);
   });
   socket.on("error", () => socket.destroy());
   socket.on("close", () => {
+    if (c.writeTimer) clearTimeout(c.writeTimer);
+    c.pipeline?.close();
     clients.delete(c);
     if (LOG_CONNECTIONS) {
       console.log(`[electrum] client disconnected (${clients.size} active)`);

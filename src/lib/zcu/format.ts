@@ -42,7 +42,7 @@ export function weiToGwei(wei: string | bigint): number {
 
 export function formatGwei(wei: string | bigint, digits = 2): string {
   const g = weiToGwei(wei);
-  if (g === 0) return "0 gwei";
+  if (g === 0) return toBig(wei) > 0n ? "<0.0001 gwei" : "0 gwei";
   if (g < 0.01) return `${g.toFixed(4)} gwei`;
   return `${g.toFixed(digits)} gwei`;
 }

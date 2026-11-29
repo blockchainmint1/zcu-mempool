@@ -20,6 +20,7 @@ import type {
   ZcuTokenDetail,
   ZcuContract,
   ZcuBlockTimes,
+  ZcuHistoryStatus,
 } from "./types";
 
 async function get<T>(path: string): Promise<T> {
@@ -40,6 +41,7 @@ export const zcu = {
   // chain
   chainInfo: () => get<ZcuChainInfo>("/chain"),
   tipHeight: () => get<number>("/blocks/tip/height"),
+  historyStatus: () => get<ZcuHistoryStatus>("/indexer-status"),
 
   // blocks
   recentBlocks: (count = 15, before?: number) =>

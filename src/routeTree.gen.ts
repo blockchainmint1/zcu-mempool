@@ -30,6 +30,7 @@ import { Route as TokenAddrRouteImport } from './routes/token.$addr'
 import { Route as TxTxidRouteImport } from './routes/tx.$txid'
 import { Route as ApiV1BlockTimesRouteImport } from './routes/api/v1/block-times'
 import { Route as ApiV1ChainRouteImport } from './routes/api/v1/chain'
+import { Route as ApiV1IndexerStatusRouteImport } from './routes/api/v1/indexer-status'
 import { Route as ApiV1RichlistRouteImport } from './routes/api/v1/richlist'
 import { Route as ApiV1VerifyRouteImport } from './routes/api/v1/verify'
 import { Route as ApiV1AddressAddrRouteImport } from './routes/api/v1/address.$addr'
@@ -151,6 +152,11 @@ const ApiV1ChainRoute = ApiV1ChainRouteImport.update({
   path: '/api/v1/chain',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1IndexerStatusRoute = ApiV1IndexerStatusRouteImport.update({
+  id: '/api/v1/indexer-status',
+  path: '/api/v1/indexer-status',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiV1RichlistRoute = ApiV1RichlistRouteImport.update({
   id: '/api/v1/richlist',
   path: '/api/v1/richlist',
@@ -249,6 +255,7 @@ export interface FileRoutesByFullPath {
   '/mempool/': typeof MempoolIndexRoute
   '/api/v1/block-times': typeof ApiV1BlockTimesRoute
   '/api/v1/chain': typeof ApiV1ChainRoute
+  '/api/v1/indexer-status': typeof ApiV1IndexerStatusRoute
   '/api/v1/richlist': typeof ApiV1RichlistRoute
   '/api/v1/verify': typeof ApiV1VerifyRoute
   '/api/v1/address/$addr': typeof ApiV1AddressAddrRouteWithChildren
@@ -286,6 +293,7 @@ export interface FileRoutesByTo {
   '/mempool': typeof MempoolIndexRoute
   '/api/v1/block-times': typeof ApiV1BlockTimesRoute
   '/api/v1/chain': typeof ApiV1ChainRoute
+  '/api/v1/indexer-status': typeof ApiV1IndexerStatusRoute
   '/api/v1/richlist': typeof ApiV1RichlistRoute
   '/api/v1/verify': typeof ApiV1VerifyRoute
   '/api/v1/address/$addr': typeof ApiV1AddressAddrRouteWithChildren
@@ -325,6 +333,7 @@ export interface FileRoutesById {
   '/mempool/': typeof MempoolIndexRoute
   '/api/v1/block-times': typeof ApiV1BlockTimesRoute
   '/api/v1/chain': typeof ApiV1ChainRoute
+  '/api/v1/indexer-status': typeof ApiV1IndexerStatusRoute
   '/api/v1/richlist': typeof ApiV1RichlistRoute
   '/api/v1/verify': typeof ApiV1VerifyRoute
   '/api/v1/address/$addr': typeof ApiV1AddressAddrRouteWithChildren
@@ -365,6 +374,7 @@ export interface FileRouteTypes {
     | '/mempool/'
     | '/api/v1/block-times'
     | '/api/v1/chain'
+    | '/api/v1/indexer-status'
     | '/api/v1/richlist'
     | '/api/v1/verify'
     | '/api/v1/address/$addr'
@@ -402,6 +412,7 @@ export interface FileRouteTypes {
     | '/mempool'
     | '/api/v1/block-times'
     | '/api/v1/chain'
+    | '/api/v1/indexer-status'
     | '/api/v1/richlist'
     | '/api/v1/verify'
     | '/api/v1/address/$addr'
@@ -440,6 +451,7 @@ export interface FileRouteTypes {
     | '/mempool/'
     | '/api/v1/block-times'
     | '/api/v1/chain'
+    | '/api/v1/indexer-status'
     | '/api/v1/richlist'
     | '/api/v1/verify'
     | '/api/v1/address/$addr'
@@ -478,6 +490,7 @@ export interface RootRouteChildren {
   TxTxidRoute: typeof TxTxidRoute
   ApiV1BlockTimesRoute: typeof ApiV1BlockTimesRoute
   ApiV1ChainRoute: typeof ApiV1ChainRoute
+  ApiV1IndexerStatusRoute: typeof ApiV1IndexerStatusRoute
   ApiV1RichlistRoute: typeof ApiV1RichlistRoute
   ApiV1VerifyRoute: typeof ApiV1VerifyRoute
   ApiV1AddressAddrRoute: typeof ApiV1AddressAddrRouteWithChildren
@@ -640,6 +653,13 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/chain'
       fullPath: '/api/v1/chain'
       preLoaderRoute: typeof ApiV1ChainRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/v1/indexer-status': {
+      id: '/api/v1/indexer-status'
+      path: '/api/v1/indexer-status'
+      fullPath: '/api/v1/indexer-status'
+      preLoaderRoute: typeof ApiV1IndexerStatusRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/v1/richlist': {
@@ -805,6 +825,7 @@ const rootRouteChildren: RootRouteChildren = {
   TxTxidRoute: TxTxidRoute,
   ApiV1BlockTimesRoute: ApiV1BlockTimesRoute,
   ApiV1ChainRoute: ApiV1ChainRoute,
+  ApiV1IndexerStatusRoute: ApiV1IndexerStatusRoute,
   ApiV1RichlistRoute: ApiV1RichlistRoute,
   ApiV1VerifyRoute: ApiV1VerifyRoute,
   ApiV1AddressAddrRoute: ApiV1AddressAddrRouteWithChildren,

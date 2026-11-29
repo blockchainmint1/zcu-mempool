@@ -45,7 +45,7 @@ export function NetworkDifficultyChart() {
         <h3 className="font-display text-sm uppercase tracking-widest text-muted-foreground">
           Network difficulty
         </h3>
-        <div className="flex items-baseline gap-4 font-mono text-xs">
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 font-mono text-xs">
           {q.data && (
             <>
               <span title="Estimated from difficulty ÷ mean block time">
@@ -61,6 +61,7 @@ export function NetworkDifficultyChart() {
                 <span className="text-muted-foreground">block </span>
                 <span className="text-foreground">{q.data.avgBlockTimeSec.toFixed(1)}s</span>
               </span>
+              <span className="text-muted-foreground">{q.data.sampleBlocks} block intervals</span>
             </>
           )}
         </div>

@@ -45,7 +45,8 @@ export function MempoolBlocksViz({ mempool }: { mempool: ZcuMempool | null }) {
         })}
       </div>
       <p className="mt-1 font-mono text-[10px] text-muted-foreground">
-        {sampled.toLocaleString()} transactions sampled · gas-price bands
+        {sampled.toLocaleString()} {sampled === 1 ? "transaction" : "transactions"} sampled ·
+        gas-price bands
       </p>
     </div>
   );

@@ -51,10 +51,12 @@ export function BlockTimeChart() {
     retry: false,
   });
   const target = query.data?.targetBlockTimeSec ?? 60;
+  const actualWindow = query.data?.window ?? window;
+  const windowLabel = WINDOW_LABEL[actualWindow];
   const slowThreshold = target * 2.5;
   const formatTick = (timestamp: number) => {
     const date = new Date(timestamp * 1000);
-    return window === "blocks" || window === "1d"
+    return actualWindow === "blocks" || actualWindow === "1d"
       ? date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })
       : date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   };
@@ -67,6 +69,9 @@ export function BlockTimeChart() {
           <h2 className="font-display text-sm uppercase tracking-widest text-foreground">
             Block time
           </h2>
+          {query.data?.fallback && (
+            <span className="text-xs text-warning">Recent blocks · live sample</span>
+          )}
         </div>
         <div className="inline-flex rounded-sm border border-border bg-surface p-0.5">
           {WINDOWS.map((item) => (
@@ -87,18 +92,18 @@ export function BlockTimeChart() {
 
       <div className="grid grid-cols-2 md:grid-cols-4 border-b border-border">
         <Metric
-          label="Avg block time"
+          label={`Avg block time (${windowLabel})`}
           value={query.data ? formatDuration(query.data.avgBlockTimeSec) : "—"}
           accent
         />
         <Metric label="Target time" value={formatDuration(target)} />
         <Metric
-          label={`Slowest (${WINDOW_LABEL[window]})`}
+          label={`Slowest (${windowLabel})`}
           value={query.data ? formatDuration(query.data.slowestSec) : "—"}
           warning
         />
         <Metric
-          label={`Fastest (${WINDOW_LABEL[window]})`}
+          label={`Fastest (${windowLabel})`}
           value={query.data ? formatDuration(query.data.fastestSec) : "—"}
           accent
         />
@@ -176,7 +181,7 @@ export function BlockTimeChart() {
       )}
       <p className="px-4 py-2 text-[10px] font-mono text-muted-foreground/70 border-t border-border">
         {query.data
-          ? `${query.data.sampledIntervals} intervals sampled · red bars = slower than ${formatDuration(slowThreshold)} · cached 5 min`
+          ? `${query.data.sampledIntervals} intervals sampled · ${query.data.source === "live-node" ? "bounded live-node sample, not full historical coverage" : "indexed history"} · red bars = slower than ${formatDuration(slowThreshold)}`
           : "computed from ZCU block timestamps"}
       </p>
     </section>
