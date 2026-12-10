@@ -91,6 +91,21 @@ const ok = (result: unknown, message = "OK"): CompatResult => ({
   cacheable: true,
 });
 
+/** Blockscout and Etherscan answer an empty list with status "0" and an empty array. */
+const none = (message: string): CompatResult => ({
+  status: 200,
+  body: { message, result: [], status: "0" },
+  cacheable: true,
+});
+
+export const PRUNED_STATE_MESSAGE =
+  "Historical state for this block is not kept by the public node; only recent blocks can be queried";
+
+/** geth's exact answer for state it has pruned; any other node error stays an outage. */
+function isPrunedState(error: unknown): boolean {
+  return error instanceof Error && /missing trie node/i.test(error.message);
+}
+
 const fail = (message: string, status = 200, result: unknown = null): CompatResult => ({
   status,
   body: { message, result, status: "0" },
@@ -173,10 +188,15 @@ const HANDLERS: Record<string, Handler> = {
   },
 
   "account.eth_get_balance": async (params, deps) => {
-    const result = await deps.rpc("eth_getBalance", [
-      address(params, "address"),
-      blockTag(params.get("block")),
-    ]);
+    const tag = blockTag(params.get("block"));
+    let result: unknown;
+    try {
+      result = await deps.rpc("eth_getBalance", [address(params, "address"), tag]);
+    } catch (e) {
+      // Permanent for this node, not an outage; still never cached, as with every refusal.
+      if (isPrunedState(e)) throw new CompatError(PRUNED_STATE_MESSAGE);
+      throw e;
+    }
     hexToBigInt(result);
     const id = boundedInt(params.get("id"), 1, 0, 999_999_999);
     return { status: 200, body: { jsonrpc: "2.0", result, id }, cacheable: true };
@@ -213,7 +233,7 @@ const HANDLERS: Record<string, Handler> = {
       tipHeight(deps),
     ]);
     if (!history) unavailable("Transaction history");
-    if (history.transactions.length === 0) return ok([], "No transactions found");
+    if (history.transactions.length === 0) return none("No transactions found");
     return ok(
       history.transactions.map((t) => ({
         blockNumber: String(t.blockNumber),
@@ -245,7 +265,7 @@ const HANDLERS: Record<string, Handler> = {
       tipHeight(deps),
     ]);
     if (!transfers) unavailable("Token transfer history");
-    if (transfers.transfers.length === 0) return ok([], "No token transfers found");
+    if (transfers.transfers.length === 0) return none("No token transfers found");
     return ok(
       transfers.transfers.map((t) => ({
         blockNumber: String(t.blockNumber),
@@ -267,7 +287,7 @@ const HANDLERS: Record<string, Handler> = {
   "account.tokenlist": async (params, deps) => {
     const balances = await deps.getAddressTokenBalances(address(params, "address"));
     if (!balances) unavailable("Token balances");
-    if (balances.positions.length === 0) return ok([], "No tokens found");
+    if (balances.positions.length === 0) return none("No tokens found");
     return ok(
       balances.positions.map((p) => ({
         balance: p.balance,
@@ -430,7 +450,7 @@ const HANDLERS: Record<string, Handler> = {
 
     const logs = await deps.rpc("eth_getLogs", [filter]);
     if (!Array.isArray(logs)) throw new CompatError("Unexpected node response", 502);
-    if (logs.length === 0) return ok([], "No logs found");
+    if (logs.length === 0) return none("No logs found");
     const rows = (logs as Array<Record<string, unknown>>).slice(0, MAX_LOGS).map((l) => ({
       address: l["address"],
       topics: l["topics"],

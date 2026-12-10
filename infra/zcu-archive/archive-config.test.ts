@@ -69,4 +69,13 @@ describe("reviewed ZCU archive configuration", () => {
     );
     expect(install).toContain("sha256sum -c -");
   });
+
+  test("the example carries no address the installer would reject and SSH narrowing is optional", async () => {
+    const example = await text("archive.env.example");
+    expect(example).not.toContain("203.0.113.");
+    expect(example).toMatch(/^ARCHIVE_PUBLIC_IP=$/m);
+    const install = await text("install.sh");
+    expect(install).toContain('ufw allow from "$ARCHIVE_ADMIN_SSH_CIDR" to any port 22 proto tcp');
+    expect(install).toContain("ufw allow OpenSSH");
+  });
 });

@@ -20,14 +20,22 @@ die() { printf '\nERROR: %s\n' "$1" >&2; exit 1; }
 [ "${ARCHIVE_PUBLIC_IP:-}" ] || die "Set ARCHIVE_PUBLIC_IP to this server's Elastic IP"
 [ "${INDEXER_PRIVATE_IP:-}" ] || die "Set INDEXER_PRIVATE_IP to the indexer server's private VPC address"
 
-python3 - "$ARCHIVE_PRIVATE_IP" "$ARCHIVE_PUBLIC_IP" "$INDEXER_PRIVATE_IP" <<'PY'
+python3 - "$ARCHIVE_PRIVATE_IP" "$ARCHIVE_PUBLIC_IP" "$INDEXER_PRIVATE_IP" "${ARCHIVE_ADMIN_SSH_CIDR:-}" <<'PY'
 import ipaddress, sys
-archive, public, indexer = map(ipaddress.ip_address, sys.argv[1:])
+archive, public, indexer = map(ipaddress.ip_address, sys.argv[1:4])
 for name, value in (("ARCHIVE_PRIVATE_IP", archive), ("INDEXER_PRIVATE_IP", indexer)):
     if value.version != 4 or not value.is_private:
         raise SystemExit(f"{name} must be a private IPv4 address")
 if public.version != 4 or not public.is_global:
     raise SystemExit("ARCHIVE_PUBLIC_IP must be the server's public Elastic IPv4 address")
+admin = sys.argv[4] if len(sys.argv) > 4 else ""
+if admin:
+    try:
+        network = ipaddress.ip_network(admin, strict=True)
+    except ValueError:
+        raise SystemExit("ARCHIVE_ADMIN_SSH_CIDR must be an exact IPv4 range such as 198.51.100.7/32")
+    if network.version != 4 or network.prefixlen < 8:
+        raise SystemExit("ARCHIVE_ADMIN_SSH_CIDR must be an IPv4 range no broader than /8")
 if archive == indexer:
     raise SystemExit("The archive and indexer must be separate servers")
 PY
@@ -186,7 +194,12 @@ EOF
 say "Restricting RPC to the indexer and P2P to official peers"
 ufw default deny incoming
 ufw default allow outgoing
-ufw allow OpenSSH
+if [ -n "${ARCHIVE_ADMIN_SSH_CIDR:-}" ]; then
+  ufw allow from "$ARCHIVE_ADMIN_SSH_CIDR" to any port 22 proto tcp
+else
+  # Default keeps EC2 Instance Connect working; the security group limits who reaches port 22.
+  ufw allow OpenSSH
+fi
 ufw allow from "$INDEXER_PRIVATE_IP" to "$ARCHIVE_PRIVATE_IP" port 8747 proto tcp
 for peer in 34.203.169.66 34.204.141.211 52.54.211.140; do
   ufw allow from "$peer" to any port 31347 proto tcp

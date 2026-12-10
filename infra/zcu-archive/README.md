@@ -173,3 +173,9 @@ du -sh /mnt/data/zcu-archive
 ```
 
 Do not delete the archive data directory to fix a sync problem. Pause for review and preserve logs. Archive snapshots and an off-server indexer backup destination remain separate operational work; this package does not configure either.
+
+## Limits of these controls (audit notes E1–E3)
+
+- **"Authenticated peers" is not access control.** The chain software only checks that a peer presents the published network certificate; it does not prove the peer owns it, and that certificate ships in the public setup bundle. The firewall rules (TCP 31347 from the three official peers only) are what actually limit who can connect.
+- **The `debug` API can change the node, not only read it.** On this geth version it includes calls such as `debug_setHead`, and it cannot be narrowed by flag. It is reachable only from the indexer's private address; if that server were compromised it could rewind the archive, which the replay worker's canonical-hash checks would then detect and stop on.
+- **Host-level SSH.** By default UFW allows SSH from anywhere so EC2 Instance Connect keeps working, and the AWS security group restricts who reaches port 22. Setting the optional `ARCHIVE_ADMIN_SSH_CIDR` (exported before running `install.sh`) limits UFW to that one IPv4 range. A wrong value locks SSH out; recover by correcting the rule through the EC2 serial console or a user-data script.

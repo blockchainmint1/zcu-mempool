@@ -4,9 +4,10 @@
 
 - [x] Compare scan.zerochill.com pages and API against this explorer (Bobby shut the old site down during the check, Dec 10; its app answers 502).
 - [x] Add an Etherscan-style read API at `/api` and forward old explorer page addresses to matching pages.
-- [ ] Third-party audit, then publish the compatibility changes.
-- [ ] Bobby: connect scan.zerochill.com to this project and repoint DNS; stop (do not delete) the old server.
-- [ ] Re-verify the two contracts that were verified only on the old site (PopAnchor 0x2a86…7428, ZCUAirHockey 0x4CdE…7e77); needs their source, which lives on the old server or with their authors.
+- [x] Compatibility changes published and audited (section 1H). Actual order: `26f23f7` was live on mempool.zerochill.com before the review arrived; the review found nothing unsafe.
+- [x] scan.zerochill.com is connected to this project (Dec 10) and forwards to the primary domain mempool.zerochill.com; hosting sets that redirect. Old server stays stopped, not deleted.
+- [ ] Audit and publish the 1G/1H follow-ups (real 404s, empty-list status, pruned-state answer, streamed form limit, archive package notes).
+- [x] Both contracts verified only on the old site (PopAnchor 0x2a86…7428, ZCUAirHockey 0x4CdE…7e77) re-verified through this explorer from the saved source and settings.
 - [ ] Not provided, decide only if a real caller needs them: Blockscout `/api/v2` feeds, GraphQL, internal transactions, supply/price/fee statistics, block-reward lookups, API-based source verification, CSV export, read/write contract screens.
 
 ## Approved D1 compile follow-up

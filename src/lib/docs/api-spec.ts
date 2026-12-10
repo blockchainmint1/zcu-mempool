@@ -181,7 +181,7 @@ export const REST_GROUPS: EndpointGroup[] = [
     id: "etherscan",
     title: "Etherscan-style API",
     description:
-      "Read-only `/api?module=…&action=…` calls in the Etherscan/Blockscout format, kept for tools that used the retired scan.zerochill.com explorer. Lists are newest first, up to 100 rows per page (`page`, `offset`); `sort=asc` and block-range filters are refused rather than ignored. Internal transactions, supply and price statistics, block rewards, GraphQL and API-based source verification are not provided.",
+      "Read-only `/api?module=…&action=…` calls in the Etherscan/Blockscout format, kept for tools that used the retired scan.zerochill.com explorer. Lists are newest first, up to 100 rows per page (`page`, `offset`); `sort=asc` and block-range filters are refused rather than ignored. An empty list answers `status: '0'` with `result: []` and a 'No … found' message, as the retired explorer did. `eth_get_balance` at a block whose state the public node no longer keeps answers `status: '0'` with an explanation rather than an outage. Internal transactions, supply and price statistics, block rewards, GraphQL and API-based source verification are not provided.",
     endpoints: [
       {
         method: "GET",

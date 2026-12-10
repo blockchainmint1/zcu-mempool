@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { handleCompat, MAX_LOG_BLOCK_SPAN, type CompatDeps } from "./etherscan";
+import {
+  handleCompat,
+  MAX_LOG_BLOCK_SPAN,
+  PRUNED_STATE_MESSAGE,
+  type CompatDeps,
+} from "./etherscan";
 import { legacyScanTarget } from "./paths";
 
 const A = "0x648BfC5d58504094EB6733C97E299FD08920a80f";
@@ -188,4 +193,48 @@ test("old explorer page addresses map to the matching pages", () => {
   expect(legacyScanTarget(`/tokens/${A}/token-holders`)).toEqual({ to: "/token/$addr", addr: A });
   expect(legacyScanTarget("/address/not-an-address/x")).toBeNull();
   expect(legacyScanTarget("/nothing-here")).toBeNull();
+});
+
+test("empty lists answer like the retired explorer: status 0 with an empty array", async () => {
+  const empty = { status: "0", result: [] };
+  const txs = await handleCompat(
+    q(`module=account&action=txlist&address=${A}`),
+    deps({
+      rpc: async () => "0x10",
+      getAddressTxs: async () => ({ transactions: [] }) as never,
+    }),
+  );
+  expect(txs.status).toBe(200);
+  expect(txs.body).toEqual({ ...empty, message: "No transactions found" });
+  const logs = await handleCompat(
+    q(`module=logs&action=getLogs&fromBlock=10&toBlock=20&address=${A}`),
+    deps({ rpc: async () => [] }),
+  );
+  expect(logs.status).toBe(200);
+  expect(logs.body).toEqual({ ...empty, message: "No logs found" });
+});
+
+test("pruned historical state is an honest uncached refusal, not an outage", async () => {
+  const pruned = await handleCompat(
+    q(`module=account&action=eth_get_balance&address=${A}&block=16`),
+    deps({
+      rpc: async () => {
+        throw new Error("missing trie node abc (path ) <nil>");
+      },
+    }),
+  );
+  expect(pruned.status).toBe(200);
+  expect(pruned.cacheable).toBe(false);
+  expect(pruned.body).toEqual({ message: PRUNED_STATE_MESSAGE, result: null, status: "0" });
+
+  const outage = await handleCompat(
+    q(`module=account&action=eth_get_balance&address=${A}&block=16`),
+    deps({
+      rpc: async () => {
+        throw new Error("HTTP 502 from ZCU RPC");
+      },
+    }),
+  );
+  expect(outage.status).toBe(502);
+  expect(outage.cacheable).toBe(false);
 });

@@ -1,4 +1,4 @@
-import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { createFileRoute, Link, notFound, redirect } from "@tanstack/react-router";
 import { legacyScanTarget } from "@/lib/scan-compat/paths";
 import { SearchBar } from "@/components/explorer/SearchBar";
 
@@ -6,7 +6,8 @@ export const Route = createFileRoute("/$")({
   // Links from the retired scan.zerochill.com explorer open the matching page here.
   beforeLoad: ({ location }) => {
     const target = legacyScanTarget(location.pathname);
-    if (!target) return;
+    // A real 404, so unmapped old links are not reported as healthy pages.
+    if (!target) throw notFound();
     switch (target.to) {
       case "/address/$addr":
         throw redirect({ to: target.to, params: { addr: target.addr }, statusCode: 301 });
@@ -41,6 +42,7 @@ export const Route = createFileRoute("/$")({
     ],
   }),
   component: CatchAll,
+  notFoundComponent: CatchAll,
 });
 
 function CatchAll() {

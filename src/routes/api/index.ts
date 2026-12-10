@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { boundedText } from "@/lib/api/body";
 import { CORS_HEADERS, optionsHandler } from "@/lib/api/cors";
 import { handleCompat, type CompatDeps } from "@/lib/scan-compat/etherscan";
 import { rpc, rpcBatch } from "@/lib/zcu/rpc";
@@ -49,8 +50,11 @@ export const Route = createFileRoute("/api/")({
       // Some Etherscan clients send the same read parameters as a form post.
       POST: async ({ request }) => {
         const params = new URL(request.url).searchParams;
-        const text = await request.text();
-        if (text.length > MAX_FORM_BYTES) {
+        let text: string;
+        try {
+          text = await boundedText(request, MAX_FORM_BYTES);
+        } catch (e) {
+          if (!(e instanceof RangeError)) throw e;
           return new Response(
             JSON.stringify({ message: "Body too large", result: null, status: "0" }),
             {
