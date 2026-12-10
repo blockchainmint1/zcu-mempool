@@ -1,3 +1,4 @@
+import { ZCU_NETWORK } from "@/lib/zcu/network";
 import { createFileRoute } from "@tanstack/react-router";
 import { optionsHandler, jsonResponse, errorResponse } from "@/lib/api/cors";
 import { getBlockTimes } from "@/lib/zcu/indexer";
@@ -32,7 +33,13 @@ export const Route = createFileRoute("/api/v1/block-times")({
         try {
           const indexed = await getBlockTimes(window);
           const data: ZcuBlockTimes = indexed
-            ? { ...indexed, source: "indexer", fallback: false, requestedWindow: window }
+            ? {
+                ...indexed,
+                targetBlockTimeSec: ZCU_NETWORK.blockTimeSec,
+                source: "indexer",
+                fallback: false,
+                requestedWindow: window,
+              }
             : await recentFallback(window);
           const cache = data.fallback || window === "blocks" ? 60 : window === "1d" ? 120 : 600;
           return jsonResponse(data, {

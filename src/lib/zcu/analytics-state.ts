@@ -1,4 +1,5 @@
 import type { ZcuBlock, ZcuBlockTimes } from "./types";
+import { ZCU_NETWORK } from "./network";
 
 /** A bounded node sample never claims a requested historical window. */
 export function recentBlockTimes(
@@ -21,7 +22,7 @@ export function recentBlockTimes(
     requestedWindow,
     source: "live-node",
     fallback: true,
-    targetBlockTimeSec: 60,
+    targetBlockTimeSec: ZCU_NETWORK.blockTimeSec,
     avgBlockTimeSec: values.reduce((sum, value) => sum + value, 0) / values.length,
     fastestSec: Math.min(...values),
     slowestSec: Math.max(...values),

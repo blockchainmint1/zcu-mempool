@@ -78,7 +78,7 @@ function MiningPage() {
         <StatTile
           label="Avg block time"
           value={h ? `${h.avgBlockTimeSec.toFixed(1)}s` : "—"}
-          hint={`target ~${ZCU_NETWORK.blockTimeSec}s`}
+          hint={`target ${ZCU_NETWORK.blockTimeSec / 60} min`}
         />
         <StatTile
           label="Distinct miners"

@@ -1,3 +1,4 @@
+import { ZCU_NETWORK } from "@/lib/zcu/network";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -50,7 +51,7 @@ export function BlockTimeChart() {
     staleTime: 5 * 60_000,
     retry: false,
   });
-  const target = query.data?.targetBlockTimeSec ?? 60;
+  const target = ZCU_NETWORK.blockTimeSec;
   const actualWindow = query.data?.window ?? window;
   const windowLabel = WINDOW_LABEL[actualWindow];
   const slowThreshold = target * 2.5;

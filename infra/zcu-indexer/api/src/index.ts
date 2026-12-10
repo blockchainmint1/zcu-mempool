@@ -273,7 +273,7 @@ const BLOCK_TIME_WINDOWS: Record<BlockTimeWindow, { seconds: number; bucketSecon
 };
 
 async function blockTimes(window: BlockTimeWindow, perBlock: boolean) {
-  const targetBlockTimeSec = 60;
+  const targetBlockTimeSec = 180; // 3-minute target; keep equal to ZCU_NETWORK.blockTimeSec in the explorer
   const config = BLOCK_TIME_WINDOWS[window];
 
   if (perBlock) {

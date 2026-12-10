@@ -61,3 +61,10 @@ test("history lag remains distinct from live node health and unavailable is not 
   });
   expect(historyStatus(null, { lastIndexedBlock: 68400 }).lagBlocks).toBe(null);
 });
+
+test("the target block time is three minutes", async () => {
+  const { ZCU_NETWORK } = await import("./network");
+  expect(ZCU_NETWORK.blockTimeSec).toBe(180);
+  const blocks = [0, 180, 360].map((timestamp, number) => ({ number, timestamp })) as never;
+  expect(recentBlockTimes(blocks, "7d").targetBlockTimeSec).toBe(180);
+});

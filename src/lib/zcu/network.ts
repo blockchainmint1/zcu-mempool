@@ -17,8 +17,8 @@ export const ZCU_NETWORK = {
   client: "Geth v1.10.26-stable",
   consensus: "Scrypt PoW + AuxPoW merged mining",
   decimals: 18,
-  /** Target seconds between blocks — refined from observed history at runtime. */
-  blockTimeSec: 60,
+  /** Target seconds between blocks (3 minutes, owner-confirmed); the single source for every surface. */
+  blockTimeSec: 180,
   p2pPort: 31347,
   requiredCoinbase: "0xe3Aa1b921b0865E4092EB2CE2672Fcac3990Bdfe",
   sourceRepo: "https://github.com/blockchainmint1/zcu-geth",
