@@ -177,6 +177,52 @@ export const REST_GROUPS: EndpointGroup[] = [
       },
     ],
   },
+  {
+    id: "etherscan",
+    title: "Etherscan-style API",
+    description:
+      "Read-only `/api?module=…&action=…` calls in the Etherscan/Blockscout format, kept for tools that used the retired scan.zerochill.com explorer. Lists are newest first, up to 100 rows per page (`page`, `offset`); `sort=asc` and block-range filters are refused rather than ignored. Internal transactions, supply and price statistics, block rewards, GraphQL and API-based source verification are not provided.",
+    endpoints: [
+      {
+        method: "GET",
+        path: "/api?module=account&action=balance&address=0x…",
+        summary:
+          "Balance in wei. Also: `balancemulti` (up to 20 comma-separated addresses), `eth_get_balance`, `listaccounts`.",
+        example: `{\n  "message": "OK",\n  "result": "3734673067283325069165442",\n  "status": "1"\n}`,
+      },
+      {
+        method: "GET",
+        path: "/api?module=account&action=txlist&address=0x…&page=1&offset=25",
+        summary: "Transactions for an address. Also: `tokentx`, `tokenlist`, `tokenbalance`.",
+      },
+      {
+        method: "GET",
+        path: "/api?module=transaction&action=gettxinfo&txhash=0x…",
+        summary: "Transaction with receipt and logs. Also: `gettxreceiptstatus`, `getstatus`.",
+      },
+      {
+        method: "GET",
+        path: "/api?module=block&action=eth_block_number",
+        summary: "Latest block number as a JSON-RPC hex quantity.",
+      },
+      {
+        method: "GET",
+        path: "/api?module=contract&action=getsourcecode&address=0x…",
+        summary: "Verified source and settings. Also: `getabi`.",
+      },
+      {
+        method: "GET",
+        path: "/api?module=token&action=getToken&contractaddress=0x…",
+        summary: "Token details. Also: `getTokenHolders`.",
+      },
+      {
+        method: "GET",
+        path: "/api?module=logs&action=getLogs&fromBlock=73000&toBlock=73250&address=0x…",
+        summary:
+          "Event logs. Needs an address or a topic, at most 2,000 blocks per call, first 1,000 logs returned.",
+      },
+    ],
+  },
 ];
 
 export const WS_GROUPS: EndpointGroup[] = [

@@ -73,8 +73,8 @@ function AboutPage() {
       <h2 className="font-display text-2xl mt-8 mb-3">History and verification</h2>
       <p className="text-muted-foreground leading-relaxed">
         Per-address history, token pages, holder lists, a ZCU richlist and source verification are
-        available through the indexer. Internal transaction traces and an Etherscan-compatible API
-        are not currently provided.
+        available through the indexer. An Etherscan-style read API is documented on the API page.
+        Internal transaction traces are not currently provided.
       </p>
 
       <h2 className="font-display text-2xl mt-8 mb-3">Run a node</h2>

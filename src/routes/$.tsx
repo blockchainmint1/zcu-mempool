@@ -1,7 +1,27 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
+import { legacyScanTarget } from "@/lib/scan-compat/paths";
 import { SearchBar } from "@/components/explorer/SearchBar";
 
 export const Route = createFileRoute("/$")({
+  // Links from the retired scan.zerochill.com explorer open the matching page here.
+  beforeLoad: ({ location }) => {
+    const target = legacyScanTarget(location.pathname);
+    if (!target) return;
+    switch (target.to) {
+      case "/address/$addr":
+        throw redirect({ to: target.to, params: { addr: target.addr }, statusCode: 301 });
+      case "/token/$addr":
+        throw redirect({ to: target.to, params: { addr: target.addr }, statusCode: 301 });
+      case "/tx/$txid":
+        throw redirect({ to: target.to, params: { txid: target.txid }, statusCode: 301 });
+      case "/block/$hash":
+        throw redirect({ to: target.to, params: { hash: target.hash }, statusCode: 301 });
+      case "/verify":
+        throw redirect({ to: target.to, search: { address: "" }, statusCode: 301 });
+      default:
+        throw redirect({ to: target.to, statusCode: 301 });
+    }
+  },
   head: () => ({
     meta: [
       { title: "Page Not Found — ZCU Explorer" },

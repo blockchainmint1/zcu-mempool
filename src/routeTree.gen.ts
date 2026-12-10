@@ -24,6 +24,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as TokensRouteImport } from './routes/tokens'
 import { Route as VerifyRouteImport } from './routes/verify'
 import { Route as AddressAddrRouteImport } from './routes/address.$addr'
+import { Route as ApiIndexRouteImport } from './routes/api/index'
 import { Route as BlockHashRouteImport } from './routes/block.$hash'
 import { Route as MempoolIndexRouteImport } from './routes/mempool.index'
 import { Route as TokenAddrRouteImport } from './routes/token.$addr'
@@ -121,6 +122,11 @@ const VerifyRoute = VerifyRouteImport.update({
 const AddressAddrRoute = AddressAddrRouteImport.update({
   id: '/address/$addr',
   path: '/address/$addr',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiIndexRoute = ApiIndexRouteImport.update({
+  id: '/api/',
+  path: '/api/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const BlockHashRoute = BlockHashRouteImport.update({
@@ -259,6 +265,7 @@ export interface FileRoutesByFullPath {
   '/block/$hash': typeof BlockHashRoute
   '/token/$addr': typeof TokenAddrRoute
   '/tx/$txid': typeof TxTxidRoute
+  '/api/': typeof ApiIndexRoute
   '/mempool/': typeof MempoolIndexRoute
   '/api/v1/block-times': typeof ApiV1BlockTimesRoute
   '/api/v1/chain': typeof ApiV1ChainRoute
@@ -298,6 +305,7 @@ export interface FileRoutesByTo {
   '/block/$hash': typeof BlockHashRoute
   '/token/$addr': typeof TokenAddrRoute
   '/tx/$txid': typeof TxTxidRoute
+  '/api': typeof ApiIndexRoute
   '/mempool': typeof MempoolIndexRoute
   '/api/v1/block-times': typeof ApiV1BlockTimesRoute
   '/api/v1/chain': typeof ApiV1ChainRoute
@@ -339,6 +347,7 @@ export interface FileRoutesById {
   '/block/$hash': typeof BlockHashRoute
   '/token/$addr': typeof TokenAddrRoute
   '/tx/$txid': typeof TxTxidRoute
+  '/api/': typeof ApiIndexRoute
   '/mempool/': typeof MempoolIndexRoute
   '/api/v1/block-times': typeof ApiV1BlockTimesRoute
   '/api/v1/chain': typeof ApiV1ChainRoute
@@ -381,6 +390,7 @@ export interface FileRouteTypes {
     | '/block/$hash'
     | '/token/$addr'
     | '/tx/$txid'
+    | '/api/'
     | '/mempool/'
     | '/api/v1/block-times'
     | '/api/v1/chain'
@@ -420,6 +430,7 @@ export interface FileRouteTypes {
     | '/block/$hash'
     | '/token/$addr'
     | '/tx/$txid'
+    | '/api'
     | '/mempool'
     | '/api/v1/block-times'
     | '/api/v1/chain'
@@ -460,6 +471,7 @@ export interface FileRouteTypes {
     | '/block/$hash'
     | '/token/$addr'
     | '/tx/$txid'
+    | '/api/'
     | '/mempool/'
     | '/api/v1/block-times'
     | '/api/v1/chain'
@@ -501,6 +513,7 @@ export interface RootRouteChildren {
   BlockHashRoute: typeof BlockHashRoute
   TokenAddrRoute: typeof TokenAddrRoute
   TxTxidRoute: typeof TxTxidRoute
+  ApiIndexRoute: typeof ApiIndexRoute
   ApiV1BlockTimesRoute: typeof ApiV1BlockTimesRoute
   ApiV1ChainRoute: typeof ApiV1ChainRoute
   ApiV1IndexerStatusRoute: typeof ApiV1IndexerStatusRoute
@@ -624,6 +637,13 @@ declare module '@tanstack/react-router' {
       path: '/address/$addr'
       fullPath: '/address/$addr'
       preLoaderRoute: typeof AddressAddrRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/': {
+      id: '/api/'
+      path: '/api'
+      fullPath: '/api/'
+      preLoaderRoute: typeof ApiIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/block/$hash': {
@@ -845,6 +865,7 @@ const rootRouteChildren: RootRouteChildren = {
   BlockHashRoute: BlockHashRoute,
   TokenAddrRoute: TokenAddrRoute,
   TxTxidRoute: TxTxidRoute,
+  ApiIndexRoute: ApiIndexRoute,
   ApiV1BlockTimesRoute: ApiV1BlockTimesRoute,
   ApiV1ChainRoute: ApiV1ChainRoute,
   ApiV1IndexerStatusRoute: ApiV1IndexerStatusRoute,
