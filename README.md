@@ -119,8 +119,9 @@ Optional ZCU node settings, read by the server when each request is made:
 | `ZCU_RPC_URL`    | ZCU node address; when unset or empty, the explorer uses its existing public fallback anonymously. |
 | `ZCU_RPC_USER`   | Basic-auth username for the configured node.                                                        |
 | `ZCU_RPC_PASS`   | Basic-auth password for the configured node.                                                        |
+| `ZCU_CHAIN_ID`   | Expected chain ID, in decimal or hexadecimal; defaults to the verified ZCU mainnet ID `90031273`.  |
 
-Set both `ZCU_RPC_USER` and `ZCU_RPC_PASS` to send HTTP Basic auth on every node request. If either is missing, no Authorization header is sent. Credentials are never sent to the public fallback.
+Set both `ZCU_RPC_USER` and `ZCU_RPC_PASS` to send HTTP Basic auth on every node request. If either is missing, no Authorization header is sent. Credentials are never sent to the public fallback. If the node reports a chain ID different from `ZCU_CHAIN_ID`, the chain-status request fails rather than presenting another network as ZCU.
 
 <details>
 <summary><strong>Run the full repository checks</strong></summary>

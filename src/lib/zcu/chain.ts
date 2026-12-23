@@ -3,6 +3,7 @@
 // place.
 
 import { rpc, rpcBatch, hexToNumber, hexToBigInt, toHexQuantity, RpcError } from "./rpc.server";
+import { expectedChainId } from "./network.server";
 import { validBlockId } from "../api/params";
 import type {
   ZcuAddress,
@@ -150,8 +151,17 @@ export async function getChainInfo(): Promise<ZcuChainInfo> {
   const tip = tipRaw as RawBlock | null;
   if (!tip) throw new RpcError(502, "Node returned no latest block");
 
+  const actualChainId = hexToNumber(chainId as string);
+  const expected = expectedChainId();
+  if (actualChainId !== expected) {
+    throw new RpcError(
+      502,
+      `Connected node reports chain ${actualChainId}; expected ZCU_CHAIN_ID ${expected}`,
+    );
+  }
+
   return {
-    chainId: hexToNumber(chainId as string),
+    chainId: actualChainId,
     tipHeight: hexToNumber(tip.number),
     tipHash: tip.hash,
     tipTimestamp: hexToNumber(tip.timestamp),
