@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { errorResponse, jsonResponse, optionsHandler } from "@/lib/api/cors";
-import { rpc, rpcBatch, toHexQuantity } from "@/lib/zcu/rpc";
+import { rpc, rpcBatch, toHexQuantity } from "@/lib/zcu/rpc.server";
 import { balancePoint, balanceSampleHeights } from "@/lib/zcu/balance-history";
 import type { BalanceHistory, BalancePoint } from "@/lib/zcu/balance-history";
 import { getAddressBalanceHistory } from "@/lib/zcu/indexer";

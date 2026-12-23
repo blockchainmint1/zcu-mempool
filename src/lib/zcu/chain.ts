@@ -2,7 +2,7 @@
 // assembled here so the HTTP routes stay thin and the shapes stay in one
 // place.
 
-import { rpc, rpcBatch, hexToNumber, hexToBigInt, toHexQuantity, RpcError } from "./rpc";
+import { rpc, rpcBatch, hexToNumber, hexToBigInt, toHexQuantity, RpcError } from "./rpc.server";
 import { validBlockId } from "../api/params";
 import type {
   ZcuAddress,

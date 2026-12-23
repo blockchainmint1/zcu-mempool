@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { boundedText } from "@/lib/api/body";
 import { CORS_HEADERS, optionsHandler } from "@/lib/api/cors";
 import { handleCompat, type CompatDeps } from "@/lib/scan-compat/etherscan";
-import { rpc, rpcBatch } from "@/lib/zcu/rpc";
+import { rpc, rpcBatch } from "@/lib/zcu/rpc.server";
 import { getTx } from "@/lib/zcu/chain";
 import {
   getAddressTokenBalances,

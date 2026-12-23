@@ -112,6 +112,16 @@ bun run dev
 
 Open the local address printed by the development server. Live explorer reads use the configured ZCU node; indexed history and contract verification additionally need a configured indexer.
 
+Optional ZCU node settings, read by the server when each request is made:
+
+| Setting          | Purpose                                                                                              |
+| :--------------- | :--------------------------------------------------------------------------------------------------- |
+| `ZCU_RPC_URL`    | ZCU node address; when unset or empty, the explorer uses its existing public fallback anonymously. |
+| `ZCU_RPC_USER`   | Basic-auth username for the configured node.                                                        |
+| `ZCU_RPC_PASS`   | Basic-auth password for the configured node.                                                        |
+
+Set both `ZCU_RPC_USER` and `ZCU_RPC_PASS` to send HTTP Basic auth on every node request. If either is missing, no Authorization header is sent. Credentials are never sent to the public fallback.
+
 <details>
 <summary><strong>Run the full repository checks</strong></summary>
 

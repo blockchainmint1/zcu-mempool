@@ -25,3 +25,4 @@
 - Validate replay against exact account closing states under the audited chain binary, not a universal reward-plus-fees equation; fees redistribute balances and fork-specific burns or destruction can invalidate generic aggregate checks.
 - Run ZCU archive tracing on a dedicated full-sync host with pinned source/genesis and authenticated static peers; bind debug RPC only to its private address, restrict it to the indexer through independent firewalls, and never activate replay during archive provisioning.
 - Take the target block time only from `ZCU_NETWORK.blockTimeSec` and stamp it onto block-time responses in the explorer; a stale indexer constant must not recolour charts.
+- Keep the ZCU node client in `rpc.server.ts`, read its URL and optional Basic-auth credentials at request time, and send credentials only to an explicitly configured node—never the public fallback or a browser bundle.

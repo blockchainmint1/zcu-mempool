@@ -1,8 +1,7 @@
 // JSON-RPC client for the ZCU geth node.
 //
-// Server-side only in practice (imported by /api/v1/* route handlers), but it
-// holds no secrets — the upstream RPC is public — so it stays a plain module
-// rather than a *.server.ts that route files are forbidden from importing.
+// Server-only: optional RPC credentials are read at request time, and the
+// *.server.ts suffix keeps this module out of browser bundles.
 //
 // Defensive body handling mirrors the old texitcoind client: geth can answer
 // with plain text ("upstream connect error", proxy 502 HTML) under load, and
@@ -20,9 +19,11 @@ export class RpcError extends Error {
   }
 }
 
-/** Read at call time — env binds per-request on the Worker runtime. */
-function rpcUrl(): string {
-  return process.env["ZCU_RPC_URL"] || ZCU_RPC_FALLBACK;
+function encodeBasicAuth(user: string, pass: string): string {
+  const bytes = new TextEncoder().encode(`${user}:${pass}`);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary);
 }
 
 function timeoutMs(): number {
@@ -36,9 +37,18 @@ interface RpcEnvelope<T> {
 }
 
 async function post(body: string, signal?: AbortSignal): Promise<unknown> {
-  const res = await fetch(rpcUrl(), {
+  // Read per request: Worker environment bindings are not module-scope values.
+  const configuredUrl = process.env["ZCU_RPC_URL"];
+  const user = process.env["ZCU_RPC_USER"];
+  const pass = process.env["ZCU_RPC_PASS"];
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (configuredUrl && user && pass) {
+    headers["Authorization"] = `Basic ${encodeBasicAuth(user, pass)}`;
+  }
+
+  const res = await fetch(configuredUrl || ZCU_RPC_FALLBACK, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body,
     signal: signal
       ? AbortSignal.any([signal, AbortSignal.timeout(timeoutMs())])
